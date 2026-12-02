@@ -29,7 +29,12 @@ import { VehiclePage } from './pages/VehiclePage';
 import { VehiclesPage } from './pages/VehiclesPage';
 import { WorkOrderPage } from './pages/WorkOrderPage';
 
-const theme = createTheme({ primaryColor: 'indigo', defaultRadius: 'md' });
+// Subtle corners everywhere: 2–5px. Badges and pills use 'xl', so they stay at 5px too.
+const theme = createTheme({
+  primaryColor: 'indigo',
+  defaultRadius: 'sm',
+  radius: { xs: '2px', sm: '3px', md: '4px', lg: '5px', xl: '5px' },
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {
