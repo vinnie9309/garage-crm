@@ -7,7 +7,8 @@ import type { UserRole, WorkOrderStatus } from '../../db/types';
  *     ↘        ↘
  *     cancelled  cancelled
  *
- * `invoiced` is only reached by issuing an invoice (Phase 4), never directly.
+ * `invoiced` is only reached by issuing an invoice, and voiding that invoice
+ * puts the order back to `done`; neither goes through the transition endpoint.
  */
 const NEXT: Record<WorkOrderStatus, readonly WorkOrderStatus[]> = {
   draft: ['approved', 'cancelled'],

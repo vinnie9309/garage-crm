@@ -167,14 +167,18 @@ BEGIN;
     ON CONFLICT (shop_id) DO UPDATE
       SET last_number = invoice_counters.last_number + 1
     RETURNING last_number;              -- row lock serialises concurrent invoices
-  -- totals computed in SQL from labor_lines + part_lines, VAT per line, rounded per line
+  -- totals from labor_lines + part_lines in integer cents, VAT rounded half up per line
+  -- (src/modules/invoices/invoice-math.ts, unit tested)
   INSERT INTO invoices (...);
   UPDATE work_orders SET status='invoiced' WHERE id=$1;
 COMMIT;
 ```
 
 ### 4.3 Record a payment
-Inserts the payment. Then, in the same transaction, if `SUM(payments) >= total` the invoice is set to `paid`. Overpayment is rejected.
+Locks the invoice row (`FOR UPDATE`), then sums its payments, so concurrent payments are checked one at a time. A payment above the balance is rejected (409 `OVERPAYMENT`); the one that settles the balance sets the invoice to `paid`.
+
+### 4.3a Void an invoice
+Only an invoice with no payments can be voided. It keeps its number (voided invoices stay in the sequence), and the work order goes back to `done` so a corrected invoice can be issued with the next number.
 
 ### 4.4 Receive stock from a supplier
 `UPDATE parts SET qty_on_hand = qty_on_hand + $n` plus a `purchase` movement, in one transaction.
@@ -192,7 +196,7 @@ Inserts the payment. Then, in the same transaction, if `SUM(payments) >= total` 
 | Work orders | `GET /work-orders?status=&mechanicId=&vehicleId=&limit=&cursor=` (newest first), `POST`, `GET/PATCH /work-orders/:id` (`GET` includes the vehicle and all lines; `PATCH` needs `version`), `POST /work-orders/:id/transition` `{to, version}` |
 | WO lines | `POST/PATCH/DELETE /work-orders/:id/labor-lines[/:lineId]`, same for `part-lines` |
 | Parts | `GET /parts?q=&lowStock=true&limit=&cursor=`, `POST`, `GET/PATCH /parts/:id`, `POST /parts/:id/receive` `{qty, costCents?}`, `POST /parts/:id/adjust` `{qtyDelta}`, `GET /parts/:id/movements` (newest first). Stock only changes through receive, adjust and completing a work order, so every unit is in the ledger. |
-| Invoices | `POST /work-orders/:id/invoice`, `GET /invoices`, `GET /invoices/:id`, `POST /invoices/:id/payments`, `POST /invoices/:id/void` |
+| Invoices | `POST /work-orders/:id/invoice` (409 `INVALID_TRANSITION` unless the order is `done`, 409 `NOTHING_TO_INVOICE` without lines), `GET /invoices?status=&workOrderId=&limit=&cursor=` (newest first, with `paidCents` and `balanceCents`), `GET /invoices/:id` (seller, buyer, vehicle, lines with net and VAT, payments), `POST /invoices/:id/payments` `{amountCents, method, paidAt?}`, `POST /invoices/:id/void`. Owners and advisors only. |
 | Appointments | `GET /appointments?from=&to=&mechanic=`, `POST`, `PATCH /appointments/:id` |
 | Inspections (optional) | `GET/POST /inspection-templates`, `PATCH /inspection-templates/:id`, `POST /work-orders/:id/inspection` `{templateId}`, `GET /work-orders/:id/inspection`, `PATCH /inspections/:id/items/:itemId` `{status, note}`, `POST /inspections/:id/items/:itemId/convert` (creates a labor line; 409 if already converted), `POST /inspections/:id/complete`, `GET /vehicles/:id/inspections` |
 | Reports | `GET /reports/revenue?groupBy=month\|mechanic`, `GET /reports/mechanic-utilisation`, `GET /reports/top-parts` |
