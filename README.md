@@ -4,7 +4,7 @@
 
 A CRM/ERP for car repair shops: customers, vehicles, work orders, parts inventory, invoicing and appointments. Built with NestJS, Kysely and PostgreSQL, with a React frontend.
 
-**Live API:** https://garage-crm-production-c5515388.up.railway.app/api/v1/health
+**Live:** https://garage-crm-production-c5515388.up.railway.app (API health: [/api/v1/health](https://garage-crm-production-c5515388.up.railway.app/api/v1/health))
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the data model, transaction flows and roadmap, and [docs/DEPLOY.md](docs/DEPLOY.md) for hosting (Neon + Railway, Docker, GitHub Actions).
 
@@ -51,9 +51,10 @@ Demo users (password `password123`): `owner@lozenets.test`, `advisor1@lozenets.t
 
 ## Docker image
 
+One image holds the API and the built frontend; the API serves the frontend at `/`. Build it from the repository root:
+
 ```bash
-cd apps/api
-docker build -t garage-api .
+docker build -f apps/api/Dockerfile -t garage-api .
 docker run --rm -e DATABASE_URL=... garage-api npm run migrate:prod   # release step
 docker run -p 3000:3000 -e DATABASE_URL=... garage-api                # app
 ```
