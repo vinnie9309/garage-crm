@@ -11,10 +11,11 @@ async function main() {
     throw new Error('Usage: migrate.ts latest|down');
   }
 
+  // Hosted Postgres often has a pooled URL for the app and a direct one for
+  // schema changes; MIGRATION_DATABASE_URL is the direct one when they differ.
+  const connectionString = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
   const db = new Kysely<unknown>({
-    dialect: new PostgresDialect({
-      pool: new Pool({ connectionString: process.env.DATABASE_URL }),
-    }),
+    dialect: new PostgresDialect({ pool: new Pool({ connectionString }) }),
   });
 
   const migrator = new Migrator({
