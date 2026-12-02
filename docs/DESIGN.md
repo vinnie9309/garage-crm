@@ -187,8 +187,8 @@ Inserts the payment. Then, in the same transaction, if `SUM(payments) >= total` 
 |---|---|
 | Auth | `POST /auth/register-shop`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me` |
 | Users | `GET/POST /users`, `PATCH /users/:id` (owner only) |
-| Customers | `GET /customers?q=&page=`, `POST`, `GET/PATCH/DELETE /customers/:id` |
-| Vehicles | `GET /vehicles?q=` (plate/VIN fuzzy), `POST`, `GET /vehicles/:id`, `GET /vehicles/:id/history` |
+| Customers | `GET /customers?q=&limit=&cursor=` (name, phone, email, VAT number), `POST`, `GET/PATCH/DELETE /customers/:id` (`GET` includes the customer's vehicles) |
+| Vehicles | `GET /vehicles?q=&customerId=&limit=&cursor=` (plate, VIN, make, model), `POST`, `GET/PATCH/DELETE /vehicles/:id` (`GET` includes the owner), `GET /vehicles/:id/history` (work orders, newest first) |
 | Work orders | `GET /work-orders?status=&mechanic=`, `POST`, `GET/PATCH /work-orders/:id`, `POST /work-orders/:id/transition` `{to, version}` |
 | WO lines | `POST/PATCH/DELETE /work-orders/:id/labor-lines[/:lineId]`, same for `part-lines` |
 | Parts | `GET /parts?q=&lowStock=true`, `POST`, `PATCH /parts/:id`, `POST /parts/:id/receive`, `POST /parts/:id/adjust`, `GET /parts/:id/movements` |
@@ -197,8 +197,10 @@ Inserts the payment. Then, in the same transaction, if `SUM(payments) >= total` 
 | Inspections (optional) | `GET/POST /inspection-templates`, `PATCH /inspection-templates/:id`, `POST /work-orders/:id/inspection` `{templateId}`, `GET /work-orders/:id/inspection`, `PATCH /inspections/:id/items/:itemId` `{status, note}`, `POST /inspections/:id/items/:itemId/convert` (creates a labor line; 409 if already converted), `POST /inspections/:id/complete`, `GET /vehicles/:id/inspections` |
 | Reports | `GET /reports/revenue?groupBy=month\|mechanic`, `GET /reports/mechanic-utilisation`, `GET /reports/top-parts` |
 
-- Lists use cursor pagination (`?cursor=&limit=`).
-- Errors use one shape: `{ code, message, details }`. Postgres errors are mapped to HTTP codes: `23505` unique → 409, `23514` check → 422, `23P01` exclusion → 409 `SLOT_TAKEN`.
+- Lists use keyset (cursor) pagination: `?limit=` (1–100, default 25) and `?cursor=` from the previous page's `nextCursor`. Responses are `{ items, nextCursor }`; `nextCursor` is `null` on the last page.
+- Plates are stored normalised: uppercase, no spaces or dashes, and Cyrillic look-alike letters (А, В, Е, К, М, Н, О, Р, С, Т, У, Х) converted to Latin, so `СА 1234 КХ` and `ca-1234-kx` are the same plate. Search normalises the query the same way.
+- Reads are open to every role; creating, changing and deleting customers and vehicles needs owner or advisor.
+- Errors use one shape: `{ code, message, details? }` (a global exception filter). Postgres errors are mapped to HTTP codes: `23505` unique → 409 `ALREADY_EXISTS`; `23503` foreign key → 409 `IN_USE` when deleting a row that is still referenced, otherwise 422 `REFERENCE_NOT_FOUND`; `23514` check → 422; `23P01` exclusion → 409 `OVERLAP`; bad input syntax or out-of-range numbers → 400. Anything else is logged and returned as a bare 500 `INTERNAL_ERROR`, so database details never leak.
 - Roles: a **mechanic** sees and edits only work orders they are assigned to and cannot see invoices. An **advisor** can do everything except user management. An **owner** can do everything.
 
 ### Report example (shows window functions)
