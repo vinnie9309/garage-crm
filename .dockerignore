@@ -1,0 +1,10 @@
+# The Docker build context is the repository root (see apps/api/Dockerfile).
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+.git
+.github
+.claude
+docs

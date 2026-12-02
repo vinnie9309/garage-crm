@@ -72,13 +72,19 @@ jobs:
       - name: Integration tests (Testcontainers)
         run: npm test
 
-      - name: Docker image builds, migrates and passes its health check
+      - name: Docker image builds, migrates, passes its health check and serves the frontend
         run: |
-          docker build -t garage-api .
+          # The image also builds apps/web, so the context is the repository root.
+          docker build -f Dockerfile -t garage-api ../..
           docker run --rm --network host -e MIGRATION_DATABASE_URL garage-api npm run migrate:prod
           docker run -d --name api --network host -e DATABASE_URL -e JWT_SECRET garage-api
           for _ in $(seq 1 30); do
-            if curl -fs localhost:3000/api/v1/health; then exit 0; fi
+            if curl -fs localhost:3000/api/v1/health; then
+              # The frontend, and a deep link that React Router handles
+              curl -fs localhost:3000/ | grep -q '<div id="root">'
+              curl -fs localhost:3000/work-orders/123 | grep -q '<div id="root">'
+              exit 0
+            fi
             sleep 1
           done
           docker logs api

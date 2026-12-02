@@ -4,10 +4,10 @@
 GitHub (push to main)
    │
    ├─► GitHub Actions CI ── typecheck, build, migrations up/down/up, type drift check,
-   │                        seed, Docker image smoke test
+   │                        seed, tests, Docker image smoke test (API and frontend)
    │
    └─► Railway (waits for CI to pass)
-          builds apps/api/Dockerfile
+          builds apps/api/Dockerfile (API + the built React app, one container)
           pre-deploy:  npm run migrate:prod   ──►  Neon Postgres (direct URL)
           runs:        node dist/main.js      ──►  Neon Postgres (pooled URL)
                                               ──►  Cloudflare R2 (later, for files)
@@ -41,10 +41,11 @@ The repo contains nothing provider-specific. All provider settings live in each 
 ### 2. Railway (app)
 1. **New Project → Deploy from GitHub repo →** `vinnie9309/garage-crm`. Choose the EU region.
 2. In the service **Settings**:
-   - **Root Directory:** `apps/api` (Railway then finds the `Dockerfile` there)
+   - **Root Directory:** leave empty (the repository root). The image builds both `apps/api` and `apps/web`, so it needs the whole repo.
+   - **Variables → `RAILWAY_DOCKERFILE_PATH`:** `apps/api/Dockerfile`
    - **Pre-deploy Command:** `npm run migrate:prod`
    - **Healthcheck Path:** `/api/v1/health`
-   - **Watch Paths:** `/apps/api/**` (docs-only changes don't redeploy)
+   - **Watch Paths:** `/apps/api/**` and `/apps/web/**` (docs-only changes don't redeploy)
    - **Wait for CI:** on (Railway deploys only after the GitHub Actions run passes)
    - **Networking → Generate Domain** to get a public `*.up.railway.app` URL
 3. In **Variables**, set:
@@ -68,6 +69,7 @@ Later phases will add `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET
 curl https://<your-app>.up.railway.app/api/v1/health
 # {"status":"ok"}
 ```
+Then open `https://<your-app>.up.railway.app/` in a browser: the login page. The API serves the frontend from the same address, so no CORS settings are needed.
 
 ---
 
@@ -94,5 +96,5 @@ A variable set on the command line takes precedence over the one in `.env`. It m
 ## Moving providers later
 Because the app only uses standard interfaces, a move is configuration work:
 1. **Database:** `pg_dump` from Neon → `pg_restore` into the new Postgres (or logical replication for zero downtime), then update both URLs.
-2. **App:** point the new platform at `apps/api/Dockerfile`, set the same variables, run `npm run migrate:prod` as its release step, and use `/api/v1/health` as the health check.
+2. **App:** point the new platform at `apps/api/Dockerfile` with the repository root as the build context, set the same variables, run `npm run migrate:prod` as its release step, and use `/api/v1/health` as the health check.
 3. **Files:** copy the bucket with `rclone`, then change the `S3_*` variables.
