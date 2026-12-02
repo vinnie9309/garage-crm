@@ -9,7 +9,7 @@ import type { VehicleDetail, VehicleHistoryItem } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { PageHeader, QueryState, StatusBadge } from '../components/common';
 import { VehicleFormModal } from '../components/forms';
-import { formatDate, formatKm } from '../lib/format';
+import { carLabel, formatDate, formatKm } from '../lib/format';
 import { NewWorkOrderModal } from './BoardPage';
 
 export function VehiclePage() {
@@ -31,7 +31,7 @@ export function VehiclePage() {
     <QueryState isLoading={vehicle.isLoading} error={vehicle.error}>
       {v && (
         <>
-          <PageHeader title={`${v.plate} · ${v.make} ${v.model}`}>
+          <PageHeader title={carLabel(v)}>
             {can('owner', 'advisor') && (
               <>
                 <Button variant="default" leftSection={<IconPencil size={16} />} onClick={editModal.open}>

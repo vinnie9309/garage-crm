@@ -8,7 +8,7 @@ import { api } from '../api/client';
 import type { InvoiceDetail, PaymentMethod } from '../api/types';
 import { PageHeader, QueryState, StatusBadge } from '../components/common';
 import { showError, showSuccess } from '../lib/errors';
-import { formatDate, formatDateTime, formatMoney, invoiceNumber, toCents } from '../lib/format';
+import { carName, formatDate, formatDateTime, formatMoney, invoiceNumber, toCents } from '../lib/format';
 
 const METHODS: PaymentMethod[] = ['cash', 'card', 'transfer'];
 
@@ -110,8 +110,8 @@ function InvoiceDocument({ inv }: { inv: InvoiceDetail }) {
         </div>
         <div>
           <Text size="xs" c="dimmed">{t('invoice.vehicle')}</Text>
-          <Text fw={600}>{inv.vehicle.plate}</Text>
-          <Text size="sm">{inv.vehicle.make} {inv.vehicle.model}</Text>
+          {inv.vehicle.plate && <Text fw={600}>{inv.vehicle.plate}</Text>}
+          <Text size="sm">{carName(inv.vehicle)}</Text>
           {inv.vehicle.vin && <Text size="xs" ff="monospace">{inv.vehicle.vin}</Text>}
         </div>
       </Group>

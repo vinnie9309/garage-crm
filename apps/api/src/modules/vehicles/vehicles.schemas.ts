@@ -24,10 +24,11 @@ const vin = z
 
 const fields = {
   customerId: z.uuid(),
-  plate,
+  /** Optional: a car can be booked in before anyone has noted its plate. */
+  plate: plate.nullish(),
   vin: vin.nullish(),
   make: z.string().trim().min(1).max(60),
-  model: z.string().trim().min(1).max(60),
+  model: z.string().trim().max(60).transform((m) => m || null).nullish(),
   year: z.number().int().min(1900).max(2100).nullish(),
   engine: z.string().trim().max(60).nullish(),
   mileageKm: z.number().int().min(0).max(5_000_000).nullish(),

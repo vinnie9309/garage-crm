@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { Selectable } from 'kysely';
+import { type Selectable, sql } from 'kysely';
 import { z } from 'zod';
 import { containsPattern, decodeCursor, toPage } from '../../common/pagination';
 import { TenantDb } from '../../db/tenant-db';
@@ -20,7 +20,9 @@ export class VehiclesService {
     let query = this.tenantDb.trx
       .selectFrom('vehicles')
       .select(COLUMNS)
-      .orderBy('plate') // unique per shop, so it is a complete sort key
+      // By plate, cars without one last; id breaks ties between those.
+      .orderBy('plate', (ob) => ob.asc().nullsLast())
+      .orderBy('id')
       .limit(limit + 1);
     if (customerId) query = query.where('customer_id', '=', customerId);
     if (q) {
@@ -35,10 +37,14 @@ export class VehiclesService {
       );
     }
     if (cursor) {
-      const [plate] = decodeCursor(cursor, z.tuple([z.string()]));
-      query = query.where('plate', '>', plate);
+      const [plate, id] = decodeCursor(cursor, z.tuple([z.string().nullable(), z.uuid()]));
+      query = query.where(
+        plate === null
+          ? sql<boolean>`plate IS NULL AND id > ${id}`
+          : sql<boolean>`(plate > ${plate} OR plate IS NULL OR (plate = ${plate} AND id > ${id}))`,
+      );
     }
-    return toPage(await query.execute(), limit, (r) => [r.plate], toDto);
+    return toPage(await query.execute(), limit, (r) => [r.plate, r.id], toDto);
   }
 
   /** The vehicle with its owner's contact details. */
@@ -84,9 +90,7 @@ export class VehiclesService {
         shop_id: this.tenantDb.tenant.shopId,
         ...toColumns(input),
         customer_id: input.customerId,
-        plate: input.plate,
         make: input.make,
-        model: input.model,
       })
       .returning(COLUMNS)
       .executeTakeFirstOrThrow();

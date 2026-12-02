@@ -4,9 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, query } from '../api/client';
-import type { Page, Part, User, Vehicle } from '../api/types';
+import type { Customer, Page, Part, User, Vehicle } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
-import { formatMoney } from '../lib/format';
+import { carLabel, formatMoney } from '../lib/format';
 
 type PickerProps = Omit<SelectProps, 'data' | 'value' | 'onChange' | 'searchValue' | 'onSearchChange'> & {
   value: string | null;
@@ -23,11 +23,13 @@ function useSearch<T>(path: string, q: string) {
   });
 }
 
-/** Pick a vehicle by plate, VIN, make or model. */
-export function VehiclePicker({ value, onChange, ...props }: PickerProps) {
+/** Pick a vehicle by plate, VIN, make or model. `selected` keeps a just-added vehicle listed. */
+export function VehiclePicker({ value, onChange, selected, ...props }: PickerProps & { selected?: Vehicle }) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const { data } = useSearch<Vehicle>('/vehicles', search);
+  const found = data?.items ?? [];
+  const items = selected && !found.some((v) => v.id === selected.id) ? [selected, ...found] : found;
   return (
     <Select
       label={t('fields.vehicle')}
@@ -35,12 +37,35 @@ export function VehiclePicker({ value, onChange, ...props }: PickerProps) {
       searchable
       clearable
       filter={({ options }) => options} // the API already filtered
-      data={(data?.items ?? []).map((v) => ({ value: v.id, label: `${v.plate} · ${v.make} ${v.model}` }))}
+      data={items.map((v) => ({ value: v.id, label: carLabel(v) }))}
       value={value}
       onChange={onChange}
       searchValue={search}
       onSearchChange={setSearch}
       nothingFoundMessage={t('vehicle.pickerNone')}
+      {...props}
+    />
+  );
+}
+
+/** Pick a customer by name, phone, email or VAT number. */
+export function CustomerPicker({ value, onChange, ...props }: PickerProps) {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState('');
+  const { data } = useSearch<Customer>('/customers', search);
+  return (
+    <Select
+      label={t('vehicle.owner')}
+      placeholder={t('vehicle.ownerPlaceholder')}
+      searchable
+      clearable
+      filter={({ options }) => options}
+      data={(data?.items ?? []).map((c) => ({ value: c.id, label: c.phone ? `${c.name} · ${c.phone}` : c.name }))}
+      value={value}
+      onChange={onChange}
+      searchValue={search}
+      onSearchChange={setSearch}
+      nothingFoundMessage={t('vehicle.ownerNone')}
       {...props}
     />
   );

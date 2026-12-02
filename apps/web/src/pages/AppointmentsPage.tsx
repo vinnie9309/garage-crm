@@ -13,7 +13,7 @@ import { useAuth } from '../auth/AuthContext';
 import { PageHeader, QueryState, StatusBadge } from '../components/common';
 import { MechanicPicker, useStaff, VehiclePicker } from '../components/pickers';
 import { showError, showSuccess } from '../lib/errors';
-import { formatDate, formatTime } from '../lib/format';
+import { carLabel, formatDate, formatTime } from '../lib/format';
 
 /** Monday of the week containing `d` (dayjs weeks start on Sunday). */
 const mondayOf = (d: Dayjs) => d.startOf('day').subtract((d.day() + 6) % 7, 'day');
@@ -90,7 +90,7 @@ export function AppointmentsPage() {
                         )}
                       </Group>
                       <Text size="sm" component={Link} to={`/vehicles/${a.vehicle.id}`}>
-                        {a.vehicle.plate} · {a.vehicle.make} {a.vehicle.model}
+                        {carLabel(a.vehicle)}
                       </Text>
                       {can('owner', 'advisor') && <Text size="xs" c="dimmed">{nameOf(a.mechanicId)}</Text>}
                       {a.note && <Text size="xs" lineClamp={2}>{a.note}</Text>}

@@ -25,7 +25,7 @@ import { useAuth } from '../auth/AuthContext';
 import { PageHeader, QueryState, StatusBadge } from '../components/common';
 import { MechanicPicker, PartPicker, useStaff } from '../components/pickers';
 import { showError, showSuccess } from '../lib/errors';
-import { formatDateTime, formatKm, formatMoney, laborNetCents, lineVatCents, toCents } from '../lib/format';
+import { carLabel, formatDateTime, formatKm, formatMoney, laborNetCents, lineVatCents, toCents } from '../lib/format';
 
 /** The buttons for each status. Mirrors the API's state machine; the API has the final say. */
 const ACTIONS: Record<WorkOrderStatus, { to: WorkOrderStatus; label: 'approve' | 'start' | 'markDone' | 'cancel'; color?: string; roles: Role[] }[]> = {
@@ -188,7 +188,7 @@ function Details({ wo, editable, onSaved, onError }: {
         <div>
           <Text size="xs" c="dimmed">{t('fields.vehicle')}</Text>
           <Anchor component={Link} to={`/vehicles/${wo.vehicle.id}`} fw={600}>
-            {wo.vehicle.plate} · {wo.vehicle.make} {wo.vehicle.model}
+            {carLabel(wo.vehicle)}
           </Anchor>
         </div>
         <Group grow>

@@ -51,6 +51,12 @@ describe('work orders', () => {
 
   const stockOf = async (partId: string) => (await as(shop.accessToken).get(`/parts/${partId}`).expect(200)).body.qtyOnHand as number;
 
+  it('opens an order without a complaint, e.g. a routine oil change', async () => {
+    const res = await as(shop.accessToken).post('/work-orders', { vehicleId }).expect(201);
+    expect(res.body.complaint).toBe('');
+    await as(shop.accessToken).patch(`/work-orders/${res.body.id}`, { version: res.body.version, complaint: '', mileageInKm: 1000 }).expect(200);
+  });
+
   it('opens a draft with the next number, then runs it to done', async () => {
     const order = await newOrder();
     expect(order).toMatchObject({ status: 'draft', version: 1 });

@@ -1,4 +1,4 @@
-import { Badge, Button, Card, Modal, Stack, Table, Tabs, Text, Textarea, TextInput, NumberInput } from '@mantine/core';
+import { Anchor, Badge, Button, Card, Modal, Stack, Table, Tabs, Text, Textarea, TextInput, NumberInput } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconPlus, IconSearch } from '@tabler/icons-react';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
@@ -6,12 +6,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { api, query } from '../api/client';
-import type { Page, WorkOrder, WorkOrderListItem, WorkOrderStatus } from '../api/types';
+import type { Page, Vehicle, WorkOrder, WorkOrderListItem, WorkOrderStatus } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { PageHeader, QueryState, StatusBadge } from '../components/common';
+import { VehicleFormModal } from '../components/forms';
 import { VehiclePicker } from '../components/pickers';
 import { showError } from '../lib/errors';
-import { formatDate, STATUS_COLORS } from '../lib/format';
+import { carName, formatDate, STATUS_COLORS } from '../lib/format';
 
 /** The open stages of a job, in order. Invoiced and cancelled jobs leave this page. */
 const OPEN: WorkOrderStatus[] = ['draft', 'approved', 'in_progress', 'done'];
@@ -46,7 +47,7 @@ export function BoardPage() {
     .flatMap((status) => pages[status]?.items ?? [])
     .filter((wo) =>
       !needle ||
-      [String(wo.number), wo.vehicle.plate, wo.vehicle.make, wo.vehicle.model, wo.complaint].some((s) => s.toLowerCase().includes(needle)),
+      [String(wo.number), wo.vehicle.plate, wo.vehicle.make, wo.vehicle.model, wo.complaint].some((s) => s?.toLowerCase().includes(needle)),
     )
     .sort((a, b) => b.number - a.number); // newest first
 
@@ -96,8 +97,8 @@ export function BoardPage() {
                 {rows.map((wo) => (
                   <Table.Tr key={wo.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/work-orders/${wo.id}`)}>
                     <Table.Td fw={600}>{wo.number}</Table.Td>
-                    <Table.Td fw={500} style={NOWRAP}>{wo.vehicle.plate}</Table.Td>
-                    <Table.Td>{wo.vehicle.make} {wo.vehicle.model}</Table.Td>
+                    <Table.Td fw={500} style={NOWRAP}>{wo.vehicle.plate ?? '—'}</Table.Td>
+                    <Table.Td>{carName(wo.vehicle)}</Table.Td>
                     <Table.Td w="100%" maw={0}>{/* takes the leftover width; long complaints end in … */}
                       <Text size="sm" truncate>{wo.complaint}</Text>
                     </Table.Td>
@@ -132,6 +133,8 @@ export function NewWorkOrderModal({ opened, onClose, vehicleId: presetVehicleId 
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [vehicleId, setVehicleId] = useState<string | null>(presetVehicleId ?? null);
+  const [addedVehicle, setAddedVehicle] = useState<Vehicle>();
+  const [vehicleFormOpen, vehicleForm] = useDisclosure();
   const [complaint, setComplaint] = useState('');
   const [mileage, setMileage] = useState<number | string>('');
 
@@ -159,14 +162,30 @@ export function NewWorkOrderModal({ opened, onClose, vehicleId: presetVehicleId 
         }}
       >
         <Stack>
-          {!presetVehicleId && <VehiclePicker value={vehicleId} onChange={setVehicleId} required />}
-          <Textarea label={t('board.complaint')} placeholder={t('board.complaintPlaceholder')} required autosize minRows={3} value={complaint} onChange={(e) => setComplaint(e.currentTarget.value)} />
+          {!presetVehicleId && (
+            <>
+              <VehiclePicker value={vehicleId} onChange={setVehicleId} selected={addedVehicle} required />
+              <Anchor component="button" type="button" size="sm" ta="left" mt={-8} onClick={vehicleForm.open}>
+                {t('board.newVehicle')}
+              </Anchor>
+            </>
+          )}
+          <Textarea label={t('board.complaint')} placeholder={t('board.complaintPlaceholder')} autosize minRows={3} value={complaint} onChange={(e) => setComplaint(e.currentTarget.value)} />
           <NumberInput label={t('fields.mileageKm')} min={0} thousandSeparator=" " value={mileage} onChange={setMileage} />
-          <Button type="submit" loading={create.isPending} disabled={!vehicleId || !complaint.trim()}>
+          <Button type="submit" loading={create.isPending} disabled={!vehicleId}>
             {t('board.open')}
           </Button>
         </Stack>
       </form>
+      <VehicleFormModal
+        key={String(vehicleFormOpen)}
+        opened={vehicleFormOpen}
+        onClose={vehicleForm.close}
+        onSaved={(v) => {
+          setAddedVehicle(v);
+          setVehicleId(v.id);
+        }}
+      />
     </Modal>
   );
 }

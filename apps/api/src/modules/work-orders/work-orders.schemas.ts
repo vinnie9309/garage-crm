@@ -11,7 +11,8 @@ const nonEmpty = (v: object) => Object.keys(v).length > 0;
 
 export const CreateWorkOrderSchema = z.object({
   vehicleId: z.uuid(),
-  complaint: z.string().trim().min(1).max(2000),
+  /** Optional: a routine job like an oil change needs no description. */
+  complaint: z.string().trim().max(2000).default(''),
   mileageInKm: z.number().int().min(0).max(5_000_000).nullish(),
 });
 export type CreateWorkOrderInput = z.output<typeof CreateWorkOrderSchema>;
@@ -19,7 +20,7 @@ export type CreateWorkOrderInput = z.output<typeof CreateWorkOrderSchema>;
 /** `version` is the one the client last saw; a stale version gets 409 VERSION_CONFLICT. */
 export const UpdateWorkOrderSchema = z.object({
   version: z.number().int().min(1),
-  complaint: z.string().trim().min(1).max(2000).optional(),
+  complaint: z.string().trim().max(2000).optional(),
   diagnosis: z.string().trim().max(5000).nullish(),
   mileageInKm: z.number().int().min(0).max(5_000_000).nullish(),
 }).refine((v) => Object.keys(v).length > 1, 'Provide at least one field to change');

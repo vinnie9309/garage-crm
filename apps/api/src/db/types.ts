@@ -204,8 +204,8 @@ export interface Vehicles {
   id: Generated<string>;
   make: string;
   mileage_km: number | null;
-  model: string;
-  plate: string;
+  model: string | null;
+  plate: string | null;
   shop_id: string;
   updated_at: Generated<Timestamp>;
   vin: string | null;

@@ -94,6 +94,35 @@ describe('vehicles', () => {
     expect(page2.body.nextCursor).toBeNull();
   });
 
+  it('adds a car with only its make, and pages past cars without a plate', async () => {
+    const shop = await registerShop(app, 'Quick Garage');
+    const c = await newCustomer(shop, 'Walk-in');
+    const bare = await create(shop, { customerId: c, make: 'Honda', model: '' }).expect(201);
+    expect(bare.body).toMatchObject({ plate: null, model: null, make: 'Honda' });
+    await create(shop, { customerId: c, plate: null, make: 'Lada' }).expect(201);
+    await create(shop, { customerId: c, plate: 'CA1111AA', make: 'Opel', model: 'Astra' }).expect(201);
+    await create(shop, { customerId: c, plate: 'CA2222AA', make: 'Opel', model: 'Corsa' }).expect(201);
+
+    // Plated cars first in plate order, then the rest; one per page so every cursor is used.
+    const makes: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const res = await api(app)
+        .get(`/api/v1/vehicles?limit=1${cursor ? `&cursor=${cursor}` : ''}`)
+        .set(bearer(shop.accessToken))
+        .expect(200);
+      makes.push(...res.body.items.map((v: { plate: string | null; make: string }) => `${v.plate ?? '-'} ${v.make}`));
+      cursor = res.body.nextCursor;
+    } while (cursor);
+    expect(makes.slice(0, 2)).toEqual(['CA1111AA Opel', 'CA2222AA Opel']);
+    expect(makes.slice(2).sort()).toEqual(['- Honda', '- Lada']);
+
+    // A plate can be added later, and cleared again.
+    await api(app).patch(`/api/v1/vehicles/${bare.body.id}`).set(bearer(shop.accessToken)).send({ plate: 'са 3333 аа' }).expect(200);
+    const cleared = await api(app).patch(`/api/v1/vehicles/${bare.body.id}`).set(bearer(shop.accessToken)).send({ plate: null }).expect(200);
+    expect(cleared.body.plate).toBeNull();
+  });
+
   it('lists service history newest first and blocks deleting a serviced vehicle', async () => {
     const { body: vehicle } = await create(shopA, { customerId: customerA, plate: 'CO7777CC', make: 'Ford', model: 'Focus' }).expect(201);
     await ownerQuery(
