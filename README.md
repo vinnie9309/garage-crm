@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/vinnie9309/garage-crm/actions/workflows/ci.yml/badge.svg)](https://github.com/vinnie9309/garage-crm/actions/workflows/ci.yml)
 
-A CRM/ERP for car repair shops: customers, vehicles, work orders, parts inventory, invoicing and appointments. Built with NestJS, Kysely and PostgreSQL.
+A CRM/ERP for car repair shops: customers, vehicles, work orders, parts inventory, invoicing and appointments. Built with NestJS, Kysely and PostgreSQL, with a React frontend.
 
 **Live API:** https://garage-crm-production-c5515388.up.railway.app/api/v1/health
 
@@ -25,6 +25,14 @@ npm test                         # unit + integration tests (needs Docker: start
 ```
 
 The app connects as the restricted `garage_app` role (row-level security applies); migrations and the seed use the owner role. See `apps/api/.env.example`.
+
+Then the frontend, in a second terminal:
+
+```bash
+cd apps/web
+npm install
+npm run dev                      # http://localhost:5173 (calls the API on :3000 through Vite's proxy)
+```
 
 Demo users (password `password123`): `owner@lozenets.test`, `advisor1@lozenets.test`, `mechanic1@lozenets.test`, and the same for `mladost`.
 
