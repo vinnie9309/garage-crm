@@ -1,7 +1,7 @@
 /** Shapes of the API's responses. Money is always integer cents; dates are ISO strings. */
 
 export type Role = 'owner' | 'advisor' | 'mechanic';
-export type WorkOrderStatus = 'draft' | 'approved' | 'in_progress' | 'done' | 'invoiced' | 'cancelled';
+export type WorkOrderStatus = 'draft' | 'approved' | 'in_progress' | 'waiting' | 'done' | 'invoiced' | 'cancelled';
 export type InvoiceStatus = 'issued' | 'paid' | 'void';
 export type AppointmentStatus = 'booked' | 'cancelled' | 'done';
 export type PaymentMethod = 'cash' | 'card' | 'transfer';
@@ -76,6 +76,10 @@ export interface WorkOrder {
   advisorId: string | null;
   openedAt: string;
   completedAt: string | null;
+  /** The total with VAT the customer approved; null until approved. */
+  approvedTotalCents: number | null;
+  /** What a paused repair waits for; only set while it is `waiting`. */
+  waitingReason: string | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -106,6 +110,8 @@ export interface PartLine {
 
 export interface WorkOrderDetail extends WorkOrder {
   vehicle: { id: string; plate: string | null; make: string; model: string | null; customerId: string };
+  customer: { name: string; phone: string | null };
+  shop: { name: string; vatNumber: string | null };
   laborLines: LaborLine[];
   partLines: PartLine[];
 }

@@ -32,11 +32,13 @@ export const MECHANIC_FIELDS: readonly string[] = ['version', 'diagnosis', 'mile
 export const TransitionSchema = z.object({
   to: z.enum(REQUESTABLE),
   version: z.number().int().min(1),
+  /** What a paused repair is waiting for, e.g. "a part"; only kept while it waits. */
+  reason: z.string().trim().max(200).optional(),
 });
 export type TransitionInput = z.output<typeof TransitionSchema>;
 
 export const ListWorkOrdersQuery = PageQuery.extend({
-  status: z.enum(['draft', 'approved', 'in_progress', 'done', 'invoiced', 'cancelled']).optional(),
+  status: z.enum(['draft', 'approved', 'in_progress', 'waiting', 'done', 'invoiced', 'cancelled']).optional(),
   /** Orders with a labour line for this mechanic. */
   mechanicId: z.uuid().optional(),
   vehicleId: z.uuid().optional(),

@@ -1,20 +1,24 @@
 import {
   ActionIcon,
+  Alert,
   Anchor,
   Button,
   Card,
   Divider,
   Grid,
   Group,
+  Modal,
   NumberInput,
+  Select,
   Stack,
+  Stepper,
   Table,
   Text,
   Textarea,
   TextInput,
   Title,
 } from '@mantine/core';
-import { IconTrash } from '@tabler/icons-react';
+import { IconPrinter, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -25,25 +29,32 @@ import { useAuth } from '../auth/AuthContext';
 import { PageHeader, QueryState, StatusBadge } from '../components/common';
 import { MechanicPicker, PartPicker, useStaff } from '../components/pickers';
 import { showError, showSuccess } from '../lib/errors';
-import { carLabel, formatDateTime, formatKm, formatMoney, laborNetCents, lineVatCents, toCents } from '../lib/format';
+import { carLabel, formatDateTime, formatKm, formatMoney, laborNetCents, orderTotals, toCents } from '../lib/format';
 
 /** The buttons for each status. Mirrors the API's state machine; the API has the final say. */
-const ACTIONS: Record<WorkOrderStatus, { to: WorkOrderStatus; label: 'approve' | 'start' | 'markDone' | 'cancel'; color?: string; roles: Role[] }[]> = {
+const ACTIONS: Record<WorkOrderStatus, { to: WorkOrderStatus; label: 'approve' | 'start' | 'pause' | 'resume' | 'markDone' | 'cancel'; color?: string; roles: Role[] }[]> = {
   draft: [
-    { to: 'approved', label: 'approve', roles: ['owner', 'advisor'] },
     { to: 'cancelled', label: 'cancel', color: 'red', roles: ['owner', 'advisor'] },
+    { to: 'approved', label: 'approve', roles: ['owner', 'advisor'] },
   ],
   approved: [
-    { to: 'in_progress', label: 'start', roles: ['owner', 'advisor', 'mechanic'] },
     { to: 'cancelled', label: 'cancel', color: 'red', roles: ['owner', 'advisor'] },
+    { to: 'in_progress', label: 'start', roles: ['owner', 'advisor', 'mechanic'] },
   ],
-  in_progress: [{ to: 'done', label: 'markDone', color: 'green', roles: ['owner', 'advisor', 'mechanic'] }],
+  in_progress: [
+    { to: 'waiting', label: 'pause', roles: ['owner', 'advisor', 'mechanic'] },
+    { to: 'done', label: 'markDone', color: 'green', roles: ['owner', 'advisor', 'mechanic'] },
+  ],
+  waiting: [{ to: 'in_progress', label: 'resume', roles: ['owner', 'advisor', 'mechanic'] }],
   done: [],
   invoiced: [],
   cancelled: [],
 };
 
-const EDITABLE: WorkOrderStatus[] = ['draft', 'approved', 'in_progress'];
+const EDITABLE: WorkOrderStatus[] = ['draft', 'approved', 'in_progress', 'waiting'];
+
+/** Offer → repair → invoice. A step is done once the order has moved past it. */
+const STEP: Record<WorkOrderStatus, number> = { draft: 0, approved: 1, in_progress: 1, waiting: 1, done: 2, invoiced: 3, cancelled: -1 };
 
 export function WorkOrderPage() {
   const { id = '' } = useParams();
@@ -66,6 +77,10 @@ function WorkOrderView({ wo }: { wo: WorkOrderDetail }) {
   const navigate = useNavigate();
   const editable = EDITABLE.includes(wo.status);
   const canEditLines = editable && can('owner', 'advisor');
+  // Before the customer approves, the lines are the offer; mechanics come in afterwards.
+  const isOffer = wo.status === 'draft';
+  const total = orderTotals(wo).totalCents;
+  const totalChanged = editable && wo.approvedTotalCents !== null && wo.approvedTotalCents !== total;
 
   /** After any change, reload this order and the board. */
   const refresh = () => {
@@ -78,9 +93,14 @@ function WorkOrderView({ wo }: { wo: WorkOrderDetail }) {
     if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') refresh();
   };
 
+  const [pausing, setPausing] = useState(false);
   const transition = useMutation({
-    mutationFn: (to: WorkOrderStatus) => api.post(`/work-orders/${wo.id}/transition`, { to, version: wo.version }),
-    onSuccess: refresh,
+    mutationFn: ({ to, reason }: { to: WorkOrderStatus; reason?: string }) =>
+      api.post(`/work-orders/${wo.id}/transition`, { to, reason, version: wo.version }),
+    onSuccess: () => {
+      setPausing(false);
+      refresh();
+    },
     onError,
   });
 
@@ -117,13 +137,25 @@ function WorkOrderView({ wo }: { wo: WorkOrderDetail }) {
             <Button
               key={a.to}
               color={a.color}
-              variant={a.color === 'red' ? 'light' : 'filled'}
-              loading={transition.isPending && transition.variables === a.to}
-              onClick={() => transition.mutate(a.to)}
+              variant={a.color === 'red' ? 'subtle' : a.to === 'waiting' ? 'default' : 'filled'}
+              loading={transition.isPending && transition.variables.to === a.to}
+              // Pausing first asks what the repair waits for.
+              onClick={() => (a.to === 'waiting' ? setPausing(true) : transition.mutate({ to: a.to }))}
             >
               {t(`workOrder.${a.label}`)}
             </Button>
-          ))}
+          ))
+          // "Send offer" sits just before the main action.
+          .flatMap((button, i, all) =>
+            isOffer && can('owner', 'advisor') && i === all.length - 1
+              ? [
+                  <Button key="offer" variant="default" leftSection={<IconPrinter size={16} />} component={Link} to={`/work-orders/${wo.id}/offer`}>
+                    {t('workOrder.sendOffer')}
+                  </Button>,
+                  button,
+                ]
+              : [button],
+          )}
         {wo.status === 'done' && can('owner', 'advisor') && (
           <Button color="teal" loading={issueInvoice.isPending} onClick={() => issueInvoice.mutate()}>
             {t('workOrder.issueInvoice')}
@@ -136,6 +168,16 @@ function WorkOrderView({ wo }: { wo: WorkOrderDetail }) {
         )}
       </PageHeader>
 
+      {pausing && <PauseModal loading={transition.isPending} onPause={(reason) => transition.mutate({ to: 'waiting', reason })} onClose={() => setPausing(false)} />}
+
+      {STEP[wo.status] >= 0 && (
+        <Stepper active={STEP[wo.status]} size="sm" mb="lg" allowNextStepsSelect={false}>
+          <Stepper.Step label={t('workOrder.stepOffer')} />
+          <Stepper.Step label={t('workOrder.stepRepair')} />
+          <Stepper.Step label={t('workOrder.stepInvoice')} />
+        </Stepper>
+      )}
+
       <Grid>
         <Grid.Col span={{ base: 12, md: 4 }}>
           {/* Keyed by version: when the order changes (a save, or someone else's edit), the form starts over from the new values. */}
@@ -143,8 +185,18 @@ function WorkOrderView({ wo }: { wo: WorkOrderDetail }) {
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 8 }}>
           <Stack>
-            <LaborLines wo={wo} canEdit={canEditLines} onChanged={refresh} />
-            <PartLines wo={wo} canEdit={canEditLines} onChanged={refresh} />
+            {wo.status === 'waiting' && (
+              <Alert color="yellow" variant="light">
+                {wo.waitingReason ? t('workOrder.waitingNote', { reason: wo.waitingReason }) : t('workOrder.waitingNoReason')}
+              </Alert>
+            )}
+            {totalChanged && (
+              <Alert color="yellow" variant="light">
+                {t('workOrder.totalChanged', { approved: formatMoney(wo.approvedTotalCents!), now: formatMoney(total) })}
+              </Alert>
+            )}
+            <LaborLines wo={wo} canEdit={canEditLines} isOffer={isOffer} onChanged={refresh} onError={onError} />
+            <PartLines wo={wo} canEdit={canEditLines} isOffer={isOffer} onChanged={refresh} />
             <Totals wo={wo} />
           </Stack>
         </Grid.Col>
@@ -207,7 +259,7 @@ function Details({ wo, editable, onSaved, onError }: {
             <Textarea label={t('workOrder.complaint')} autosize minRows={2} value={complaint} disabled={!can('owner', 'advisor')} onChange={(e) => setComplaint(e.currentTarget.value)} />
             <Textarea label={t('workOrder.diagnosis')} placeholder={t('workOrder.diagnosisPlaceholder')} autosize minRows={3} value={diagnosis} onChange={(e) => setDiagnosis(e.currentTarget.value)} />
             <NumberInput label={t('fields.mileageKm')} min={0} thousandSeparator=" " value={mileage} onChange={setMileage} />
-            <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!dirty || !complaint.trim()}>
+            <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!dirty}>
               {t('workOrder.saveDetails')}
             </Button>
           </>
@@ -230,9 +282,15 @@ const Field = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-function LaborLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: boolean; onChanged: () => void }) {
+function LaborLines({ wo, canEdit, isOffer, onChanged, onError }: {
+  wo: WorkOrderDetail;
+  canEdit: boolean;
+  isOffer: boolean;
+  onChanged: () => void;
+  onError: (e: unknown) => void;
+}) {
   const { t } = useTranslation();
-  const { nameOf } = useStaff();
+  const { nameOf, mechanics } = useStaff();
   const [description, setDescription] = useState('');
   const [hours, setHours] = useState<number | string>(1);
   const [rate, setRate] = useState<number | string>(60);
@@ -252,15 +310,21 @@ function LaborLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: 
     onSuccess: onChanged,
     onError: showError,
   });
+  const assign = useMutation({
+    mutationFn: ({ lineId, mechanicId }: { lineId: string; mechanicId: string | null }) =>
+      api.patch(`/work-orders/${wo.id}/labor-lines/${lineId}`, { mechanicId }),
+    onSuccess: onChanged,
+    onError,
+  });
 
   return (
     <Card withBorder>
-      <Title order={5} mb="sm">{t('workOrder.labour')}</Title>
+      <Title order={5} mb="sm">{isOffer ? t('workOrder.offerLabour') : t('workOrder.labour')}</Title>
       <Table>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>{t('workOrder.work')}</Table.Th>
-            <Table.Th>{t('fields.mechanic')}</Table.Th>
+            {!isOffer && <Table.Th>{t('fields.mechanic')}</Table.Th>}
             <Table.Th ta="right">{t('workOrder.hours')}</Table.Th>
             <Table.Th ta="right">{t('workOrder.rate')}</Table.Th>
             <Table.Th ta="right">{t('common.net')}</Table.Th>
@@ -271,7 +335,23 @@ function LaborLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: 
           {wo.laborLines.map((l) => (
             <Table.Tr key={l.id}>
               <Table.Td>{l.description}</Table.Td>
-              <Table.Td>{nameOf(l.mechanicId)}</Table.Td>
+              {!isOffer && (
+                <Table.Td>
+                  {canEdit ? (
+                    <Select
+                      size="xs"
+                      placeholder={t('mechanic.placeholder')}
+                      data={mechanics.map((m) => ({ value: m.id, label: m.fullName }))}
+                      value={l.mechanicId}
+                      onChange={(mechanicId) => assign.mutate({ lineId: l.id, mechanicId })}
+                      clearable
+                      w={170}
+                    />
+                  ) : (
+                    nameOf(l.mechanicId)
+                  )}
+                </Table.Td>
+              )}
               <Table.Td ta="right">{l.hours}</Table.Td>
               <Table.Td ta="right">{formatMoney(l.rateCents)}</Table.Td>
               <Table.Td ta="right">{formatMoney(laborNetCents(l.hours, l.rateCents))}</Table.Td>
@@ -300,7 +380,7 @@ function LaborLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: 
         >
           <Group mt="sm" align="end" wrap="wrap">
             <TextInput label={t('workOrder.work')} placeholder={t('workOrder.workPlaceholder')} required style={{ flex: 2, minWidth: 180 }} value={description} onChange={(e) => setDescription(e.currentTarget.value)} />
-            <MechanicPicker value={mechanicId} onChange={setMechanicId} clearable style={{ flex: 1, minWidth: 150 }} />
+            {!isOffer && <MechanicPicker value={mechanicId} onChange={setMechanicId} clearable style={{ flex: 1, minWidth: 150 }} />}
             <NumberInput label={t('workOrder.hours')} min={0.01} step={0.25} decimalScale={2} w={90} value={hours} onChange={setHours} />
             <NumberInput label={t('workOrder.ratePerHour')} min={0} decimalScale={2} w={100} value={rate} onChange={setRate} />
             <Button type="submit" loading={add.isPending} disabled={!description.trim()}>
@@ -313,7 +393,7 @@ function LaborLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: 
   );
 }
 
-function PartLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: boolean; onChanged: () => void }) {
+function PartLines({ wo, canEdit, isOffer, onChanged }: { wo: WorkOrderDetail; canEdit: boolean; isOffer: boolean; onChanged: () => void }) {
   const { t } = useTranslation();
   const [partId, setPartId] = useState<string | null>(null);
   const [qty, setQty] = useState<number | string>(1);
@@ -335,7 +415,7 @@ function PartLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: b
 
   return (
     <Card withBorder>
-      <Title order={5} mb="sm">{t('workOrder.parts')}</Title>
+      <Title order={5} mb="sm">{isOffer ? t('workOrder.offerParts') : t('workOrder.parts')}</Title>
       <Table>
         <Table.Thead>
           <Table.Tr>
@@ -399,19 +479,44 @@ function PartLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: b
 /** A preview using the same rounding as the invoice; the issued invoice is the official figure. */
 function Totals({ wo }: { wo: WorkOrderDetail }) {
   const { t } = useTranslation();
-  const lines = [
-    ...wo.laborLines.map((l) => ({ net: laborNetCents(l.hours, l.rateCents), vatBp: l.vatBp })),
-    ...wo.partLines.map((l) => ({ net: l.qty * l.unitPriceCents, vatBp: l.vatBp })),
-  ];
-  const net = lines.reduce((s, l) => s + l.net, 0);
-  const vat = lines.reduce((s, l) => s + lineVatCents(l.net, l.vatBp), 0);
+  const { netCents, vatCents, totalCents } = orderTotals(wo);
   return (
     <Card withBorder>
       <Group justify="flex-end" gap="xl">
-        <Text>{t('common.net')}: <b>{formatMoney(net)}</b></Text>
-        <Text>{t('common.vat')}: <b>{formatMoney(vat)}</b></Text>
-        <Text size="lg">{t('common.total')}: <b>{formatMoney(net + vat)}</b></Text>
+        <Text>{t('common.net')}: <b>{formatMoney(netCents)}</b></Text>
+        <Text>{t('common.vat')}: <b>{formatMoney(vatCents)}</b></Text>
+        <Text size="lg">{t('common.total')}: <b>{formatMoney(totalCents)}</b></Text>
       </Group>
     </Card>
+  );
+}
+
+/** Asks what a paused repair is waiting for. The answer is optional. */
+function PauseModal({ loading, onPause, onClose }: { loading: boolean; onPause: (reason: string) => void; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [reason, setReason] = useState('');
+  return (
+    <Modal opened onClose={onClose} title={t('workOrder.pauseTitle')}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onPause(reason.trim());
+        }}
+      >
+        <Stack>
+          <TextInput
+            label={t('workOrder.waitingFor')}
+            placeholder={t('workOrder.waitingPlaceholder')}
+            maxLength={200}
+            data-autofocus
+            value={reason}
+            onChange={(e) => setReason(e.currentTarget.value)}
+          />
+          <Button type="submit" loading={loading}>
+            {t('workOrder.pause')}
+          </Button>
+        </Stack>
+      </form>
+    </Modal>
   );
 }

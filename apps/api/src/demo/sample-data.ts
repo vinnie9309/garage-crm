@@ -86,6 +86,7 @@ const SURNAMES = ['Иванов', 'Георгиев', 'Димитров', 'Пе�
 const COMPANY_STEMS = ['Строй', 'Транс', 'Агро', 'Мега', 'Вега', 'Еко', 'Нова', 'Балкан', 'Витоша', 'Дунав'];
 const COMPANY_ENDS = ['комерс', 'логистик', 'трейд', 'инвест', 'билд', 'тех'];
 const COMPANY_FORMS = ['ООД', 'ЕООД', 'АД'];
+const WAITING_REASONS = ['Чака части от доставчика', 'Чака отговор от клиента за допълнителния ремонт', 'Чака части'];
 const SUPPLIERS = ['Авточасти Север ООД', 'Ауто Партс Юг ЕООД', 'Резервни части Център ООД'];
 const NOTES = [
   'Клиентът ще остави колата сутринта.',
@@ -259,7 +260,7 @@ export function generateShop(rows: Rows, spec: ShopSpec, rnd: Random, now: numbe
     const woId = uuid();
     const recent = now - openedAt < 14 * DAY;
     const status: WorkOrderStatus = recent
-      ? rnd.weighted([['draft', 2], ['approved', 2], ['in_progress', 3], ['done', 2], ['invoiced', 3]])
+      ? rnd.weighted([['draft', 2], ['approved', 2], ['in_progress', 3], ['waiting', 1], ['done', 2], ['invoiced', 3]])
       : rnd.weighted([['invoiced', 92], ['cancelled', 5], ['done', 3]]);
     const finished = status === 'done' || status === 'invoiced';
     const completedAt = finished ? openedAt + int(HOUR, Math.max(HOUR, Math.min(3 * DAY, now - openedAt))) : null;
@@ -275,6 +276,7 @@ export function generateShop(rows: Rows, spec: ShopSpec, rnd: Random, now: numbe
       advisor_id: pick(advisorIds),
       opened_at: new Date(openedAt),
       completed_at: completedAt ? new Date(Math.min(now, completedAt)) : null,
+      waiting_reason: status === 'waiting' ? pick(WAITING_REASONS) : null,
     });
 
     let subtotal = 0;

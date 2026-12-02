@@ -51,6 +51,52 @@ describe('work orders', () => {
 
   const stockOf = async (partId: string) => (await as(shop.accessToken).get(`/parts/${partId}`).expect(200)).body.qtyOnHand as number;
 
+  it('remembers the total the customer approved, and carries what the printed offer needs', async () => {
+    const o = as(shop.accessToken);
+    const order = await newOrder();
+    await o.post(`/work-orders/${order.id}/labor-lines`, { description: 'Replace pads', hours: 1.5, rateCents: 6000 }).expect(201);
+    const partId = await newPart(shop, `PADS-${order.number}`, 5);
+    await o.post(`/work-orders/${order.id}/part-lines`, { partId, qty: 2 }).expect(201);
+
+    const draft = await o.get(`/work-orders/${order.id}`).expect(200);
+    expect(draft.body).toMatchObject({
+      approvedTotalCents: null,
+      customer: { name: 'Customer CA1000AA', phone: null },
+      shop: { name: 'Workshop' },
+    });
+
+    // 1.5 h × 60.00 = 90.00 + 20% VAT, plus 2 × 20.00 + 20% VAT = 108.00 + 48.00
+    const approved = await o.post(`/work-orders/${order.id}/transition`, { to: 'approved', version: draft.body.version }).expect(200);
+    expect(approved.body.approvedTotalCents).toBe(15_600);
+
+    // Extra work after approval leaves the approved figure as it was.
+    await o.post(`/work-orders/${order.id}/labor-lines`, { description: 'Bleed brakes', hours: 0.5, rateCents: 6000 }).expect(201);
+    expect((await o.get(`/work-orders/${order.id}`).expect(200)).body.approvedTotalCents).toBe(15_600);
+  });
+
+  it('pauses a repair with what it waits for, and resumes it', async () => {
+    const o = as(shop.accessToken);
+    const order = await newOrder();
+    const version = await moveTo(shop.accessToken, order.id, order.version, 'approved', 'in_progress');
+
+    const paused = await o.post(`/work-orders/${order.id}/transition`, { to: 'waiting', version, reason: '  Brake pads  ' }).expect(200);
+    expect(paused.body).toMatchObject({ status: 'waiting', waitingReason: 'Brake pads' });
+    const waiting = await o.get('/work-orders?status=waiting&limit=100').expect(200);
+    expect(waiting.body.items.map((w: { id: string }) => w.id)).toContain(order.id);
+
+    // Still editable, but it has to be resumed before it can be finished.
+    await o.post(`/work-orders/${order.id}/labor-lines`, { description: 'Fit pads', hours: 1, rateCents: 6000 }).expect(201);
+    const current = (await o.get(`/work-orders/${order.id}`).expect(200)).body.version;
+    await o.post(`/work-orders/${order.id}/transition`, { to: 'done', version: current }).expect(409);
+
+    const resumed = await o.post(`/work-orders/${order.id}/transition`, { to: 'in_progress', version: current }).expect(200);
+    expect(resumed.body).toMatchObject({ status: 'in_progress', waitingReason: null });
+
+    // A pause without a reason is fine too.
+    const again = await o.post(`/work-orders/${order.id}/transition`, { to: 'waiting', version: resumed.body.version }).expect(200);
+    expect(again.body.waitingReason).toBeNull();
+  });
+
   it('opens an order without a complaint, e.g. a routine oil change', async () => {
     const res = await as(shop.accessToken).post('/work-orders', { vehicleId }).expect(201);
     expect(res.body.complaint).toBe('');
@@ -173,7 +219,7 @@ describe('work orders', () => {
     expect(orders.map((o) => o.number).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
 
-  it('shows mechanics only their own jobs, and only lets them diagnose, start and finish', async () => {
+  it('shows mechanics only their own jobs, and only lets them diagnose, start, pause and finish', async () => {
     const mechanic = await addStaff(app, shop, 'mechanic');
     const other = await addStaff(app, shop, 'mechanic');
     const mine = await newOrder();
@@ -198,7 +244,7 @@ describe('work orders', () => {
 
     const diagnosed = await m.patch(`/work-orders/${mine.id}`, { version: 1, diagnosis: 'Loose heat shield', mileageInKm: 150000 }).expect(200);
     const approved = await as(shop.accessToken).post(`/work-orders/${mine.id}/transition`, { to: 'approved', version: diagnosed.body.version }).expect(200);
-    await moveTo(mechanic.accessToken, mine.id, approved.body.version, 'in_progress', 'done');
+    await moveTo(mechanic.accessToken, mine.id, approved.body.version, 'in_progress', 'waiting', 'in_progress', 'done');
 
     const byMechanic = await as(shop.accessToken).get(`/work-orders?mechanicId=${other.id}`).expect(200);
     expect(byMechanic.body.items.map((o: { id: string }) => o.id)).toEqual([theirs.id]);
