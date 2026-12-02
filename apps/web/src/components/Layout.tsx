@@ -8,6 +8,7 @@ import {
   IconLayoutKanban,
   IconLogout,
   IconPackage,
+  IconUserCog,
   IconUsers,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +17,7 @@ import type { Role } from '../api/types';
 import { useAuth, useUser } from '../auth/AuthContext';
 import { LanguageSwitch } from './common';
 
-const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'customers' | 'parts' | 'invoices' | 'reports'; icon: typeof IconCar; roles?: Role[] }[] = [
+const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'customers' | 'parts' | 'invoices' | 'reports' | 'staff'; icon: typeof IconCar; roles?: Role[] }[] = [
   { to: '/', label: 'board', icon: IconLayoutKanban },
   { to: '/appointments', label: 'appointments', icon: IconCalendar },
   { to: '/vehicles', label: 'vehicles', icon: IconCar },
@@ -24,6 +25,7 @@ const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'custome
   { to: '/parts', label: 'parts', icon: IconPackage },
   { to: '/invoices', label: 'invoices', icon: IconFileInvoice, roles: ['owner', 'advisor'] },
   { to: '/reports', label: 'reports', icon: IconChartBar, roles: ['owner', 'advisor'] },
+  { to: '/staff', label: 'staff', icon: IconUserCog, roles: ['owner'] },
 ];
 
 /** The frame around every logged-in page: header, side navigation, and the page itself. */

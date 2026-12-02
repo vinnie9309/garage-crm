@@ -75,7 +75,9 @@ Then open `https://<your-app>.up.railway.app/` in a browser: the login page. The
 
 ## Demo data on the hosted database
 
-The seed **wipes every table** before inserting data. Use it only on the demo database, never once real shops use it.
+The login page has a **"Try the demo"** button that signs in as `owner@lozenets.test`, the demo shop's owner from the seed. It only works after the seed has run on the hosted database. Until then, the button says the demo isn't available.
+
+The seed **wipes every table** before inserting data, including shops that registered through the app. Use it only on the demo database, never once real shops use it. Running it again also resets whatever demo visitors changed.
 
 From `apps/api`, using the Neon **direct** URL as `neondb_owner` (the seed runs as the owner role):
 
