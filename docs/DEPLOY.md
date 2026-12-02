@@ -73,19 +73,26 @@ Then open `https://<your-app>.up.railway.app/` in a browser: the login page. The
 
 ---
 
-## Demo data on the hosted database
+## The demo
 
-The login page has a **"Try the demo"** button that signs in as `owner@lozenets.test`, the demo shop's owner from the seed. It only works after the seed has run on the hosted database. Until then, the button says the demo isn't available.
+The login page has a **"Try the demo"** button. Each click creates a **private demo shop** for that visitor, filled with Bulgarian sample data (customers, cars, jobs, invoices, appointments), and logs them in as its owner. No seed or setup is needed on the hosted database.
 
-The seed **wipes every table** before inserting data, including shops that registered through the app. Use it only on the demo database, never once real shops use it. Running it again also resets whatever demo visitors changed.
+Demo shops are thrown away:
+- right away when the visitor clicks **Logout**;
+- after **30 minutes** without activity (no session renewal), e.g. the tab was closed;
+- **2 hours** after creation at the latest.
 
-From `apps/api`, using the Neon **direct** URL as `neondb_owner` (the seed runs as the owner role):
+Cleanup runs every 5 minutes and before each new demo starts. At most **20** demo shops exist at once; a new one replaces the oldest. `POST /auth/demo` has the same per-IP rate limit as login.
 
-```bash
-MIGRATION_DATABASE_URL='postgres://neondb_owner:…@ep-….neon.tech/neondb?sslmode=verify-full' npm run seed
+Only shops marked `is_demo` can be deleted this way: the app role has no right to delete shops, and goes through database functions (migration `0010_demo_shops`) that refuse any other shop.
+
+**Old shared demo data.** If you ran `npm run seed` on the hosted database before, its two sample shops (`Autoservice Lozenets`, `Garage Mladost`) are no longer used. To have the cleanup remove them, run this once in the Neon SQL editor:
+
+```sql
+UPDATE shops SET is_demo = true WHERE name IN ('Autoservice Lozenets', 'Garage Mladost');
 ```
 
-A variable set on the command line takes precedence over the one in `.env`. It must be `MIGRATION_DATABASE_URL`: the seed reads that first, so setting only `DATABASE_URL` would seed your local database instead.
+The seed (`npm run seed`) is for local development only: it **wipes every table**, including registered shops.
 
 ---
 

@@ -115,14 +115,16 @@ export class AuthService {
   async logout(refreshToken: string): Promise<void> {
     const found = await this.findRefreshToken(refreshToken);
     if (!found) return;
-    await this.tenantDb.run({ userId: found.user_id, shopId: found.shop_id }, (trx) =>
-      trx
+    await this.tenantDb.run({ userId: found.user_id, shopId: found.shop_id }, async (trx) => {
+      await trx
         .updateTable('refresh_tokens')
         .set({ revoked_at: new Date() })
         .where('id', '=', found.token_id)
         .where('revoked_at', 'is', null)
-        .execute(),
-    );
+        .execute();
+      // A demo shop goes as soon as its visitor logs out (no-op for real shops).
+      await sql`SELECT delete_current_demo_shop()`.execute(trx);
+    });
   }
 
   private async findRefreshToken(token: string) {
@@ -138,7 +140,8 @@ export class AuthService {
     return rows[0];
   }
 
-  private async issueTokens(trx: Transaction<DB>, user: AuthUser): Promise<TokenPair> {
+  /** Issues a token pair within a transaction scoped to the user's shop. */
+  async issueTokens(trx: Transaction<DB>, user: AuthUser): Promise<TokenPair> {
     const refresh = this.tokens.newRefreshToken();
     await trx
       .insertInto('refresh_tokens')

@@ -159,6 +159,7 @@ export interface Shops {
   default_labor_rate_cents: number;
   default_vat_bp: Generated<number>;
   id: Generated<string>;
+  is_demo: Generated<boolean>;
   name: string;
   updated_at: Generated<Timestamp>;
   vat_number: string | null;
