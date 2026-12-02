@@ -30,8 +30,13 @@ The repo contains nothing provider-specific. All provider settings live in each 
 2. Under **Connect**, copy two connection strings for the `main` branch:
    - **Pooled** (host contains `-pooler`): the app uses this one.
    - **Direct** (pooling switched off): migrations use this one.
-   Both must end in `?sslmode=require`.
-3. The `pg_trgm` and `btree_gist` extensions are created by the first migration, so you don't need to install anything.
+   Change the ending Neon gives (`?sslmode=require&channel_binding=require`) to **`?sslmode=verify-full`**. node-postgres treats `require` as `verify-full` today but will weaken it to "encrypt without checking the certificate" in its next major version; `verify-full` keeps the strict behaviour.
+3. Create the restricted app role's login. In Neon's **SQL Editor** (as `neondb_owner`), run once, with a password from `openssl rand -hex 32` (hex, so it needs no URL-escaping):
+   ```sql
+   CREATE ROLE garage_app LOGIN PASSWORD '<generated password>';
+   ```
+   If migration `0008` already ran and created the role, use `ALTER ROLE garage_app WITH LOGIN PASSWORD '…';` instead. The migration grants it exactly the table access it needs.
+4. The `pg_trgm` and `btree_gist` extensions are created by the first migration, so you don't need to install anything.
 
 ### 2. Railway (app)
 1. **New Project → Deploy from GitHub repo →** `vinnie9309/garage-crm`. Choose the EU region.
@@ -46,12 +51,17 @@ The repo contains nothing provider-specific. All provider settings live in each 
 
 | Variable | Value |
 |---|---|
-| `DATABASE_URL` | Neon **pooled** connection string |
-| `MIGRATION_DATABASE_URL` | Neon **direct** connection string |
+| `DATABASE_URL` | Neon **pooled** string, with user and password replaced by `garage_app` and its password |
+| `MIGRATION_DATABASE_URL` | Neon **direct** string as `neondb_owner` |
+| `JWT_SECRET` | Random, at least 32 characters: `openssl rand -base64 48` |
 
-`PORT` is set by Railway automatically, and the app reads it.
+`PORT` is set by Railway automatically, and the app reads it. `AUTH_RATE_LIMIT_PER_MINUTE` (default 10 requests per minute per client IP on each `/auth` route) is optional.
 
-Later phases will add `JWT_SECRET` (Phase 2) and `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (when file uploads arrive). Secrets go only in Railway's Variables, **never** in the repo.
+The app **refuses to start** if `DATABASE_URL` uses a role that bypasses row-level security (such as `neondb_owner`). If a deploy fails its health check right after a change to `DATABASE_URL`, check the deploy logs for that message.
+
+Changing `JWT_SECRET` invalidates all current access tokens at once. Clients get new ones with their refresh token, so nobody has to log in again.
+
+Later phases will add `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (when file uploads arrive). Secrets go only in Railway's Variables, **never** in the repo.
 
 ### 3. Check it
 ```bash
@@ -65,13 +75,13 @@ curl https://<your-app>.up.railway.app/api/v1/health
 
 The seed **wipes every table** before inserting data. Use it only on the demo database, never once real shops use it.
 
-From `apps/api`, using the Neon **direct** URL:
+From `apps/api`, using the Neon **direct** URL as `neondb_owner` (the seed runs as the owner role):
 
 ```bash
-DATABASE_URL='postgres://…neon.tech/neondb?sslmode=require' npm run seed
+MIGRATION_DATABASE_URL='postgres://neondb_owner:…@ep-….neon.tech/neondb?sslmode=verify-full' npm run seed
 ```
 
-A `DATABASE_URL` set on the command line takes precedence over the one in `.env`.
+A variable set on the command line takes precedence over the one in `.env`. It must be `MIGRATION_DATABASE_URL`: the seed reads that first, so setting only `DATABASE_URL` would seed your local database instead.
 
 ---
 

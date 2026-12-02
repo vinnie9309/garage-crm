@@ -9,9 +9,12 @@
     "typecheck": "tsc --noEmit",
     "migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts latest",
     "migrate:down": "tsx --env-file-if-exists=.env src/db/migrate.ts down",
-    "db:codegen": "kysely-codegen --dialect postgres --exclude-pattern 'kysely_migration*' --out-file src/db/types.ts",
+    "db:codegen": "kysely-codegen --dialect postgres --url 'env(MIGRATION_DATABASE_URL)' --exclude-pattern 'kysely_migration*' --out-file src/db/types.ts",
     "seed": "tsx --env-file-if-exists=.env seed.ts",
-    "migrate:prod": "node dist/db/migrate.js latest"
+    "migrate:prod": "node dist/db/migrate.js latest",
+    "db:dev-app-role": "tsx --env-file-if-exists=.env scripts/dev-app-role.ts",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "type": "commonjs",
   "private": true,
@@ -19,20 +22,31 @@
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
+    "@nestjs/throttler": "^6.8.0",
+    "@node-rs/argon2": "^2.2.2",
+    "helmet": "^8.3.0",
+    "jose": "^6.2.19",
     "kysely": "^0.29.9",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
     "@nestjs/cli": "^12.0.15",
-    "@node-rs/argon2": "^2.2.2",
+    "@nestjs/testing": "^12.6.3",
+    "@swc/core": "^1.16.22",
+    "@testcontainers/postgresql": "^12.2.2",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
     "kysely-codegen": "^0.20.0",
+    "supertest": "^7.3.2",
     "tsx": "^4.23.15",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^5.1.2"
   }
 }

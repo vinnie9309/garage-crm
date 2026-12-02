@@ -1,10 +1,32 @@
-import { Kysely, PostgresDialect } from 'kysely';
+import { Kysely, PostgresDialect, sql } from 'kysely';
 import { Pool } from 'pg';
 import type { DB } from './types';
+
+export const KYSELY = Symbol('KYSELY');
 
 export function createDb(connectionString = process.env.DATABASE_URL): Kysely<DB> {
   if (!connectionString) throw new Error('DATABASE_URL is not set');
   return new Kysely<DB>({
     dialect: new PostgresDialect({ pool: new Pool({ connectionString }) }),
   });
+}
+
+/**
+ * Refuses to run the app as a role that row-level security doesn't apply to
+ * (superuser, BYPASSRLS, or the owner of the tables). Without this, pointing
+ * DATABASE_URL at the owner connection would silently disable tenant isolation.
+ */
+export async function assertRowLevelSecurityApplies(db: Kysely<DB>) {
+  const { rows } = await sql<{ bypasses: boolean }>`
+    SELECT r.rolsuper OR r.rolbypassrls OR EXISTS (
+      SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user
+    ) AS bypasses
+    FROM pg_roles r WHERE r.rolname = current_user
+  `.execute(db);
+  if (rows[0]?.bypasses) {
+    throw new Error(
+      'DATABASE_URL connects as a role that bypasses row-level security. ' +
+        'Use the restricted app role (garage_app); see docs/DEPLOY.md.',
+    );
+  }
 }

@@ -15,8 +15,8 @@ A CRM/ERP for independent car repair shops: customers, vehicles, work orders, pa
 | DB | PostgreSQL 17 | Constraints, RLS, exclusion constraints, window functions |
 | DB access | Kysely + `kysely-codegen` | Type-safe SQL; queries stay readable as SQL |
 | Migrations | Kysely `Migrator` (migrations in TS with raw `sql` where needed) | |
-| Validation | Zod (`nestjs-zod`) → OpenAPI/Swagger | One schema covers validation and docs |
-| Auth | JWT access token (15 min) + rotating refresh token (hashed in DB), argon2 passwords | |
+| Validation | Zod 4 with a small `ZodValidationPipe` | OpenAPI generation comes with the Swagger docs phase |
+| Auth | JWT access token (15 min, HS256 via `jose`) + rotating refresh token (SHA-256 hashed in DB, reuse revokes all sessions), argon2id passwords, rate-limited auth routes, `helmet` headers | |
 | Tests | Vitest + Testcontainers (real Postgres) | |
 | Infra | Docker Compose locally; Docker image, GitHub Actions CI; Neon (Postgres) + Railway (app) + Cloudflare R2 (files) | Standard interfaces only (Postgres, S3 API, Docker), so each provider can be swapped. See [DEPLOY.md](DEPLOY.md) |
 | Frontend (later) | React + Vite + TanStack Query | |
@@ -128,13 +128,17 @@ erDiagram
 
 ## 3. Multi-tenancy (row-level security)
 
-- Every tenant table: `ALTER TABLE … ENABLE ROW LEVEL SECURITY; ALTER TABLE … FORCE ROW LEVEL SECURITY;`
-- Policy: `USING (shop_id = current_setting('app.shop_id')::uuid)`
-- The app connects as a role that is **not** the table owner and has no `BYPASSRLS`. Migrations run as the owner role.
-- Each request runs in a transaction that starts with
-  `SELECT set_config('app.shop_id', $1, true), set_config('app.user_id', $2, true);`
-  This is done in a NestJS interceptor or request-scoped provider that hands services a `Transaction<DB>`.
-- Isolation is then enforced by the database: a missing `WHERE shop_id = …` in app code cannot leak another shop's data. An integration test checks this.
+Implemented in migration `0008_app_role_and_rls` and `src/db/tenant-db.ts`.
+
+- **Two database roles.** Migrations and the seed run as the table owner. The app runs as `garage_app`: not an owner, not a superuser, no `BYPASSRLS`, so every policy applies to it. The role is created `NOLOGIN` by the migration; its password is set by hand per environment, so no credentials live in the repo.
+- **The app refuses to start** if `DATABASE_URL` connects as a role that would bypass RLS (superuser, `BYPASSRLS`, or table owner). Pointing it at the owner URL by mistake can't silently disable isolation.
+- **Policy** on every tenant table: `USING (shop_id = current_shop_id()) WITH CHECK (shop_id = current_shop_id())`, where `current_shop_id()` reads `app.shop_id`. `shops` compares its own `id`. Policies are not `FORCE`d, so the owner (migrations, seed) is unaffected.
+- **Fail closed:** when `app.shop_id` isn't set, `current_shop_id()` is `NULL` and no row matches. Code that forgets the tenant context sees nothing rather than everything.
+- **Per request:** a global `TenantInterceptor` wraps every authenticated request in one transaction that starts with `set_config('app.shop_id', …, true), set_config('app.user_id', …, true)`. Services query through `TenantDb.trx`, which throws outside such a transaction.
+- **Before the shop is known** (login, token refresh), the app calls two `SECURITY DEFINER` functions, `auth_find_user_by_email` and `auth_find_refresh_token`, which return only the columns those flows need.
+- **Least privilege for the app role:** no access to migration tables; can't write `audit_log` (only the trigger can); can't update or delete `stock_movements`; can't delete shops, invoices, payments or invoice counters.
+- **Audit:** an `AFTER INSERT/UPDATE/DELETE` trigger on the business tables records the acting `app.user_id`, the table, row and a JSON diff (changed columns only on update). It runs as the owner, never stores `password_hash`, and skips changes made without an app user (migrations, seed).
+- **Tests** in `test/tenancy.e2e-spec.ts` prove shop B can't list or change shop A's users even by exact id, the app role sees zero rows with no shop set, a cross-shop insert is rejected by Postgres, and the app won't start as the owner role.
 
 ---
 
@@ -181,7 +185,7 @@ Inserts the payment. Then, in the same transaction, if `SUM(payments) >= total` 
 
 | Resource | Endpoints |
 |---|---|
-| Auth | `POST /auth/register-shop`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` |
+| Auth | `POST /auth/register-shop`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me` |
 | Users | `GET/POST /users`, `PATCH /users/:id` (owner only) |
 | Customers | `GET /customers?q=&page=`, `POST`, `GET/PATCH/DELETE /customers/:id` |
 | Vehicles | `GET /vehicles?q=` (plate/VIN fuzzy), `POST`, `GET /vehicles/:id`, `GET /vehicles/:id/history` |
@@ -256,7 +260,8 @@ garage-crm/
 |---|---|---|
 | 1 | Nest skeleton, Docker Compose, Kysely, migrations for all tables, seed script | `docker compose up && npm run migrate && npm run seed` gives a populated DB |
 | 1b | Dockerfile, CI pipeline, deployment (moved up from Phase 7 so every later phase goes live on merge) | CI is green; `/api/v1/health` responds on the public URL |
-| 2 | Auth, users and roles, tenant transaction + RLS, customers and vehicles with search | Integration tests pass, including tenant isolation |
+| 2a | Auth, users and roles, app DB role + RLS, tenant transaction, audit trigger, test setup | Integration tests prove tenant isolation, token rotation and role checks |
+| 2b | Customers and vehicles with search, pagination, DB error → HTTP mapping | Endpoint tests pass, including per-role permissions |
 | 3 | Work orders, lines and state machine; inventory and stock ledger | Stock race test and ledger invariant test pass |
 | 4 | Invoices, payments, gap-free numbering | Concurrent numbering test passes |
 | 5 | Appointments with exclusion constraint; reports | Double-booking test passes; reports return correct seeded totals |

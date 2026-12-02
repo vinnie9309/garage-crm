@@ -352,7 +352,8 @@ async function main() {
   const rows = Object.fromEntries(TABLES.map((t) => [t, []])) as unknown as Rows;
   for (const shop of SHOPS) seedShop(rows, shop, passwordHash, now);
 
-  const db = createDb();
+  // The seed truncates and bulk-loads every table, so it runs as the owner role.
+  const db = createDb(process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL);
   try {
     await db.transaction().execute(async (trx) => {
       await sql`TRUNCATE shops RESTART IDENTITY CASCADE`.execute(trx);
@@ -368,7 +369,7 @@ async function main() {
       WHERE p.qty_on_hand <> (SELECT coalesce(sum(m.qty_delta), 0) FROM stock_movements m WHERE m.part_id = p.id)
     `.execute(db);
     console.log(`\nStock ledger mismatches: ${check.mismatches}`);
-    console.log(`Log in as owner@${SHOPS[0].slug}.test / ${DEMO_PASSWORD} (Phase 2)`);
+    console.log(`Log in as owner@${SHOPS[0].slug}.test / ${DEMO_PASSWORD}`);
   } finally {
     await db.destroy();
   }
