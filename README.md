@@ -21,7 +21,7 @@ npm run migrate                  # apply all migrations (as the owner role)
 npm run db:dev-app-role          # let the restricted app role log in locally
 npm run seed                     # 2 demo shops with a year of history
 npm run start:dev                # http://localhost:3000/api/v1/health
-npm test                         # integration tests (needs Docker: starts its own Postgres)
+npm test                         # unit + integration tests (needs Docker: starts its own Postgres)
 ```
 
 The app connects as the restricted `garage_app` role (row-level security applies); migrations and the seed use the owner role. See `apps/api/.env.example`.
@@ -34,7 +34,7 @@ Demo users (password `password123`): `owner@lozenets.test`, `advisor1@lozenets.t
 |---|---|
 | `npm run migrate` / `migrate:down` | Apply all pending migrations / roll back the last one |
 | `npm run db:dev-app-role` | Local only: give the `garage_app` role the password `garage_app` |
-| `npm test` / `test:watch` | Integration tests against a throwaway Postgres (Testcontainers) |
+| `npm test` / `test:watch` | Unit tests, and integration tests against a throwaway Postgres (Testcontainers) |
 | `npm run db:codegen` | Regenerate `src/db/types.ts` from the live schema (run after changing migrations) |
 | `npm run seed` | Wipe the database and load demo data |
 | `npm run typecheck` | Type-check the whole project |

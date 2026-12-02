@@ -1,0 +1,82 @@
+import { z } from 'zod';
+import { PageQuery } from '../../common/pagination';
+import { REQUESTABLE } from './work-order-status';
+
+/** Bulgarian standard VAT rate, in basis points (20%). */
+const DEFAULT_VAT_BP = 2000;
+
+const vatBp = z.number().int().min(0).max(10_000);
+const cents = z.number().int().min(0).max(100_000_000);
+const nonEmpty = (v: object) => Object.keys(v).length > 0;
+
+export const CreateWorkOrderSchema = z.object({
+  vehicleId: z.uuid(),
+  complaint: z.string().trim().min(1).max(2000),
+  mileageInKm: z.number().int().min(0).max(5_000_000).nullish(),
+});
+export type CreateWorkOrderInput = z.output<typeof CreateWorkOrderSchema>;
+
+/** `version` is the one the client last saw; a stale version gets 409 VERSION_CONFLICT. */
+export const UpdateWorkOrderSchema = z.object({
+  version: z.number().int().min(1),
+  complaint: z.string().trim().min(1).max(2000).optional(),
+  diagnosis: z.string().trim().max(5000).nullish(),
+  mileageInKm: z.number().int().min(0).max(5_000_000).nullish(),
+}).refine((v) => Object.keys(v).length > 1, 'Provide at least one field to change');
+export type UpdateWorkOrderInput = z.output<typeof UpdateWorkOrderSchema>;
+
+/** Fields a mechanic may change on a job they work on. */
+export const MECHANIC_FIELDS: readonly string[] = ['version', 'diagnosis', 'mileageInKm'];
+
+export const TransitionSchema = z.object({
+  to: z.enum(REQUESTABLE),
+  version: z.number().int().min(1),
+});
+export type TransitionInput = z.output<typeof TransitionSchema>;
+
+export const ListWorkOrdersQuery = PageQuery.extend({
+  status: z.enum(['draft', 'approved', 'in_progress', 'done', 'invoiced', 'cancelled']).optional(),
+  /** Orders with a labour line for this mechanic. */
+  mechanicId: z.uuid().optional(),
+  vehicleId: z.uuid().optional(),
+});
+export type ListWorkOrdersInput = z.output<typeof ListWorkOrdersQuery>;
+
+/** Hours in steps of 0.01 (stored as hours × 100), e.g. 1.5 for an hour and a half. */
+const hours = z.number().positive().max(1000).multipleOf(0.01);
+
+export const CreateLaborLineSchema = z.object({
+  description: z.string().trim().min(1).max(500),
+  hours,
+  rateCents: cents,
+  vatBp: vatBp.default(DEFAULT_VAT_BP),
+  mechanicId: z.uuid().nullish(),
+});
+export type CreateLaborLineInput = z.output<typeof CreateLaborLineSchema>;
+
+export const UpdateLaborLineSchema = z
+  .object({
+    description: z.string().trim().min(1).max(500),
+    hours,
+    rateCents: cents,
+    vatBp,
+    mechanicId: z.uuid().nullable(),
+  })
+  .partial()
+  .refine(nonEmpty, 'Provide at least one field to change');
+export type UpdateLaborLineInput = z.output<typeof UpdateLaborLineSchema>;
+
+/** The unit price is copied from the part; adding a part already on the order raises its qty. */
+export const CreatePartLineSchema = z.object({
+  partId: z.uuid(),
+  qty: z.number().int().min(1).max(10_000),
+  vatBp: vatBp.default(DEFAULT_VAT_BP),
+});
+export type CreatePartLineInput = z.output<typeof CreatePartLineSchema>;
+
+/** unitPriceCents can be lowered for a discount; it never follows later catalogue price changes. */
+export const UpdatePartLineSchema = z
+  .object({ qty: z.number().int().min(1).max(10_000), unitPriceCents: cents, vatBp })
+  .partial()
+  .refine(nonEmpty, 'Provide at least one field to change');
+export type UpdatePartLineInput = z.output<typeof UpdatePartLineSchema>;

@@ -9,8 +9,10 @@ import { HealthController } from './health.controller';
 import { AuthGuard, RolesGuard } from './modules/auth/auth.guards';
 import { AuthModule } from './modules/auth/auth.module';
 import { CustomersModule } from './modules/customers/customers.module';
+import { PartsModule } from './modules/parts/parts.module';
 import { UsersModule } from './modules/users/users.module';
 import { VehiclesModule } from './modules/vehicles/vehicles.module';
+import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
 
 @Module({
   imports: [
@@ -24,6 +26,8 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     UsersModule,
     CustomersModule,
     VehiclesModule,
+    PartsModule,
+    WorkOrdersModule,
   ],
   controllers: [HealthController],
   providers: [
