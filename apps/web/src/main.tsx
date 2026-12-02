@@ -2,6 +2,12 @@ import '@mantine/core/styles.css';
 import '@mantine/dates/styles.css';
 import '@mantine/notifications/styles.css';
 import '@mantine/charts/styles.css';
+// Self-hosted fonts: Onest for the UI, Unbounded for the CaRM wordmark only.
+import '@fontsource/onest/400.css';
+import '@fontsource/onest/500.css';
+import '@fontsource/onest/600.css';
+import '@fontsource/onest/700.css';
+import '@fontsource/unbounded/600.css';
 import './print.css';
 import './i18n';
 
@@ -36,6 +42,8 @@ const theme = createTheme({
   primaryColor: 'indigo',
   defaultRadius: 'sm',
   radius: { xs: '2px', sm: '3px', md: '4px', lg: '5px', xl: '5px' },
+  fontFamily: 'Onest, system-ui, sans-serif',
+  headings: { fontFamily: 'Onest, system-ui, sans-serif' },
 });
 
 const queryClient = new QueryClient({

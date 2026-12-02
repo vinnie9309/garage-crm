@@ -1,4 +1,4 @@
-import { AppShell, Burger, Button, Group, NavLink, Text, Title } from '@mantine/core';
+import { AppShell, Burger, Button, Group, NavLink, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
   IconCalendar,
@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { NavLink as RouterLink, Outlet, useLocation } from 'react-router';
 import type { Role } from '../api/types';
 import { useAuth, useUser } from '../auth/AuthContext';
-import { LanguageSwitch } from './common';
+import { LanguageSwitch, Wordmark } from './common';
 
 const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'customers' | 'parts' | 'invoices' | 'reports' | 'staff'; icon: typeof IconCar; roles?: Role[] }[] = [
   { to: '/', label: 'board', icon: IconLayoutKanban },
@@ -42,7 +42,7 @@ export function Layout() {
         <Group h="100%" px="md" justify="space-between">
           <Group gap="sm">
             <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
-            <Title order={4}>{t('app.name')}</Title>
+            <Wordmark order={4} />
           </Group>
           <Group gap="sm">
             <LanguageSwitch />

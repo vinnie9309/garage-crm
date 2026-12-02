@@ -1,4 +1,4 @@
-# Garage CRM — Design
+# CaRM — Design
 
 A CRM/ERP for independent car repair shops: customers, vehicles, work orders, parts inventory, invoicing and appointments. Several shops share one deployment, and each shop sees only its own data.
 

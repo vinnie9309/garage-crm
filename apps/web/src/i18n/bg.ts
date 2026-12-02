@@ -1,6 +1,6 @@
 /** Bulgarian, the default language. Other languages must have exactly these keys (see en.ts). */
 export const bg = {
-  app: { name: 'Garage CRM' },
+  app: { name: 'CaRM', tagline: 'Сервизът, подреден.' },
   common: {
     save: 'Запази',
     add: 'Добави',
