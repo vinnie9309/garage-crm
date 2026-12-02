@@ -15,6 +15,10 @@ const UNIQUE_MESSAGES: Record<string, string> = {
   vehicles_shop_id_vin_key: 'A vehicle with this VIN already exists',
 };
 
+const EXCLUSION_MESSAGES: Record<string, string> = {
+  appointments_no_overlap: 'This mechanic already has an appointment at that time',
+};
+
 /**
  * Turns every error into `{ code, message, details? }` with the right status.
  * Postgres constraint errors become 4xx instead of 500s, so services can rely
@@ -58,7 +62,10 @@ function toResponse(e: unknown): [number, ErrorBody] {
     case '23514':
       return [422, { code: 'CONSTRAINT_VIOLATION', message: `Value breaks the rule "${pg.constraint}"` }];
     case '23P01':
-      return [409, { code: 'OVERLAP', message: 'This overlaps with an existing record' }];
+      return [409, {
+        code: 'OVERLAP',
+        message: (pg.constraint && EXCLUSION_MESSAGES[pg.constraint]) ?? 'This overlaps with an existing record',
+      }];
     case '22P02':
     case '22003':
       return [400, { code: 'INVALID_INPUT', message: 'Invalid input value' }];
