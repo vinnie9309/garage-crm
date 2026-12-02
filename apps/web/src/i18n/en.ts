@@ -59,7 +59,7 @@ export const en: typeof bg = {
     registerLink: 'Register your shop',
     or: 'or',
     demo: 'Try the demo',
-    demoHint: 'A sample shop with made-up data. Changes you make may be wiped.',
+    demoHint: 'Your own sample shop with made-up data. It is deleted when you log out.',
     demoUnavailable: 'The demo is not available right now.',
   },
   register: {

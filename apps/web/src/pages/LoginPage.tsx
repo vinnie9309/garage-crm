@@ -7,15 +7,9 @@ import { useAuth } from '../auth/AuthContext';
 import { AuthCard } from '../components/AuthCard';
 import { errorMessage } from '../lib/errors';
 
-/**
- * The demo shop's owner, created by the seed script (apps/api/seed.ts). These
- * are public on purpose: anyone can look around. Re-running the seed resets the data.
- */
-const DEMO = { email: 'owner@lozenets.test', password: 'password123' };
-
 export function LoginPage() {
   const { t } = useTranslation();
-  const { user, login } = useAuth();
+  const { user, login, startDemo } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -27,11 +21,11 @@ export function LoginPage() {
     setError(null);
     setSubmitting(which);
     try {
-      if (which === 'demo') await login(DEMO.email, DEMO.password);
+      if (which === 'demo') await startDemo();
       else await login(email, password);
     } catch (err) {
-      const wrong = err instanceof ApiError && err.status === 401;
-      setError(wrong ? t(which === 'demo' ? 'login.demoUnavailable' : 'login.wrong') : errorMessage(err));
+      if (which === 'demo') setError(t('login.demoUnavailable'));
+      else setError(err instanceof ApiError && err.status === 401 ? t('login.wrong') : errorMessage(err));
     } finally {
       setSubmitting(null);
     }

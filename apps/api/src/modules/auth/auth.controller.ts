@@ -6,6 +6,7 @@ import { UsersService } from '../users/users.service';
 import { type AuthUser, CurrentUser, Public } from './auth-user';
 import { LoginSchema, RefreshTokenSchema, RegisterShopSchema } from './auth.schemas';
 import { AuthService } from './auth.service';
+import { DemoService } from './demo.service';
 
 /** Rate-limited per client IP (AUTH_RATE_LIMIT_PER_MINUTE per route) against password guessing. */
 @Controller('auth')
@@ -13,6 +14,7 @@ import { AuthService } from './auth.service';
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly demo: DemoService,
     private readonly users: UsersService,
   ) {}
 
@@ -20,6 +22,13 @@ export class AuthController {
   @Post('register-shop')
   registerShop(@Body(new ZodValidationPipe(RegisterShopSchema)) body: z.output<typeof RegisterShopSchema>) {
     return this.auth.registerShop(body);
+  }
+
+  /** Creates a private demo shop full of sample data and logs the visitor in as its owner. */
+  @Public()
+  @Post('demo')
+  startDemo() {
+    return this.demo.start();
   }
 
   @Public()
