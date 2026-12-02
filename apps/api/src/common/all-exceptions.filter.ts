@@ -1,0 +1,67 @@
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import type { Response } from 'express';
+
+/** Every error response has this shape. */
+export interface ErrorBody {
+  code: string;
+  message: string;
+  details?: unknown;
+}
+
+/** Friendlier messages for unique constraints users can hit. */
+const UNIQUE_MESSAGES: Record<string, string> = {
+  users_email_key: 'Email is already registered',
+  vehicles_shop_id_plate_key: 'A vehicle with this plate already exists',
+  vehicles_shop_id_vin_key: 'A vehicle with this VIN already exists',
+};
+
+/**
+ * Turns every error into `{ code, message, details? }` with the right status.
+ * Postgres constraint errors become 4xx instead of 500s, so services can rely
+ * on the database's constraints rather than re-checking them first. Postgres
+ * error details (which can contain row values) are never sent to clients.
+ */
+@Catch()
+export class AllExceptionsFilter implements ExceptionFilter {
+  private readonly logger = new Logger('Exceptions');
+
+  catch(exception: unknown, host: ArgumentsHost) {
+    const [status, body] = toResponse(exception);
+    if (status >= 500) this.logger.error(exception);
+    host.switchToHttp().getResponse<Response>().status(status).json(body);
+  }
+}
+
+function toResponse(e: unknown): [number, ErrorBody] {
+  if (e instanceof HttpException) {
+    const status = e.getStatus();
+    const res = e.getResponse();
+    if (typeof res === 'object' && res !== null && 'code' in res) return [status, res as ErrorBody];
+    const message = typeof res === 'string' ? res : (res as { message?: string | string[] }).message;
+    return [
+      status,
+      { code: HttpStatus[status] ?? 'ERROR', message: Array.isArray(message) ? message.join('; ') : (message ?? e.message) },
+    ];
+  }
+
+  const pg = e as { code?: string; constraint?: string; detail?: string } | null;
+  switch (pg?.code) {
+    case '23505':
+      return [409, {
+        code: 'ALREADY_EXISTS',
+        message: (pg.constraint && UNIQUE_MESSAGES[pg.constraint]) ?? 'A record with these values already exists',
+      }];
+    case '23503':
+      return pg.detail?.includes('is still referenced')
+        ? [409, { code: 'IN_USE', message: 'This record is still used by other records' }]
+        : [422, { code: 'REFERENCE_NOT_FOUND', message: 'A referenced record does not exist' }];
+    case '23514':
+      return [422, { code: 'CONSTRAINT_VIOLATION', message: `Value breaks the rule "${pg.constraint}"` }];
+    case '23P01':
+      return [409, { code: 'OVERLAP', message: 'This overlaps with an existing record' }];
+    case '22P02':
+    case '22003':
+      return [400, { code: 'INVALID_INPUT', message: 'Invalid input value' }];
+  }
+  return [500, { code: 'INTERNAL_ERROR', message: 'Something went wrong' }];
+}
