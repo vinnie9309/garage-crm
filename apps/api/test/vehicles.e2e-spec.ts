@@ -107,12 +107,12 @@ describe('vehicles', () => {
     const makes: string[] = [];
     let cursor: string | null = null;
     do {
-      const res = await api(app)
+      const { body }: { body: { items: { plate: string | null; make: string }[]; nextCursor: string | null } } = await api(app)
         .get(`/api/v1/vehicles?limit=1${cursor ? `&cursor=${cursor}` : ''}`)
         .set(bearer(shop.accessToken))
         .expect(200);
-      makes.push(...res.body.items.map((v: { plate: string | null; make: string }) => `${v.plate ?? '-'} ${v.make}`));
-      cursor = res.body.nextCursor;
+      makes.push(...body.items.map((v) => `${v.plate ?? '-'} ${v.make}`));
+      cursor = body.nextCursor;
     } while (cursor);
     expect(makes.slice(0, 2)).toEqual(['CA1111AA Opel', 'CA2222AA Opel']);
     expect(makes.slice(2).sort()).toEqual(['- Honda', '- Lada']);
