@@ -3,6 +3,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { useTranslation } from 'react-i18next';
 import type { Vehicle } from '../api/types';
 import { LoadMore, PageHeader, QueryState } from '../components/common';
 import { formatKm } from '../lib/format';
@@ -10,6 +11,7 @@ import { useList } from '../lib/useList';
 
 /** Vehicle lookup: the front desk's usual starting point is the plate. New vehicles are added from a customer. */
 export function VehiclesPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [q] = useDebouncedValue(search.trim(), 250);
@@ -17,10 +19,10 @@ export function VehiclesPage() {
 
   return (
     <>
-      <PageHeader title="Vehicles" />
+      <PageHeader title={t('vehicle.title')} />
       <TextInput
         leftSection={<IconSearch size={16} />}
-        placeholder="Plate (Cyrillic or Latin), VIN, make or model"
+        placeholder={t('vehicle.search')}
         mb="md"
         size="md"
         autoFocus
@@ -32,11 +34,11 @@ export function VehiclesPage() {
           <Table highlightOnHover>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Plate</Table.Th>
-                <Table.Th>Vehicle</Table.Th>
-                <Table.Th>Year</Table.Th>
-                <Table.Th>VIN</Table.Th>
-                <Table.Th ta="right">Mileage</Table.Th>
+                <Table.Th>{t('fields.plate')}</Table.Th>
+                <Table.Th>{t('fields.vehicle')}</Table.Th>
+                <Table.Th>{t('fields.year')}</Table.Th>
+                <Table.Th>{t('fields.vin')}</Table.Th>
+                <Table.Th ta="right">{t('fields.mileage')}</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -53,7 +55,7 @@ export function VehiclesPage() {
           </Table>
           {list.items.length === 0 && (
             <Text c="dimmed" ta="center" py="lg">
-              No vehicles found
+              {t('vehicle.none')}
             </Text>
           )}
         </Card>

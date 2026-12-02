@@ -1,28 +1,30 @@
 import { Card, SegmentedControl, Table, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { useTranslation } from 'react-i18next';
 import type { Invoice, InvoiceStatus } from '../api/types';
 import { LoadMore, PageHeader, QueryState, StatusBadge } from '../components/common';
-import { formatDate, formatMoney, INVOICE_STATUS, invoiceNumber } from '../lib/format';
+import { formatDate, formatMoney, invoiceNumber } from '../lib/format';
 import { useList } from '../lib/useList';
 
 export function InvoicesPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [status, setStatus] = useState<'all' | InvoiceStatus>('all');
   const list = useList<Invoice>('/invoices', { status: status === 'all' ? undefined : status });
 
   return (
     <>
-      <PageHeader title="Invoices" />
+      <PageHeader title={t('invoice.title')} />
       <SegmentedControl
         mb="md"
         value={status}
         onChange={(v) => setStatus(v as typeof status)}
         data={[
-          { value: 'all', label: 'All' },
-          { value: 'issued', label: 'Unpaid' },
-          { value: 'paid', label: 'Paid' },
-          { value: 'void', label: 'Void' },
+          { value: 'all', label: t('invoice.all') },
+          { value: 'issued', label: t('status.invoice.issued') },
+          { value: 'paid', label: t('status.invoice.paid') },
+          { value: 'void', label: t('status.invoice.void') },
         ]}
       />
       <QueryState isLoading={list.isLoading} error={list.error}>
@@ -30,11 +32,11 @@ export function InvoicesPage() {
           <Table highlightOnHover>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Number</Table.Th>
-                <Table.Th>Issued</Table.Th>
-                <Table.Th ta="right">Total</Table.Th>
-                <Table.Th ta="right">Owed</Table.Th>
-                <Table.Th>Status</Table.Th>
+                <Table.Th>{t('invoice.number')}</Table.Th>
+                <Table.Th>{t('invoice.issued')}</Table.Th>
+                <Table.Th ta="right">{t('common.total')}</Table.Th>
+                <Table.Th ta="right">{t('invoice.owed')}</Table.Th>
+                <Table.Th>{t('fields.status')}</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -47,7 +49,7 @@ export function InvoicesPage() {
                     {formatMoney(i.balanceCents)}
                   </Table.Td>
                   <Table.Td>
-                    <StatusBadge status={i.status} map={INVOICE_STATUS} />
+                    <StatusBadge kind="invoice" status={i.status} />
                   </Table.Td>
                 </Table.Tr>
               ))}
@@ -55,7 +57,7 @@ export function InvoicesPage() {
           </Table>
           {list.items.length === 0 && (
             <Text c="dimmed" ta="center" py="lg">
-              No invoices
+              {t('invoice.none')}
             </Text>
           )}
         </Card>

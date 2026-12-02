@@ -3,6 +3,7 @@ import { useDebouncedValue, useDisclosure } from '@mantine/hooks';
 import { IconDots, IconPlus, IconSearch } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import type { Part } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
@@ -14,6 +15,7 @@ import { useList } from '../lib/useList';
 type StockAction = { part: Part; kind: 'receive' | 'adjust' };
 
 export function PartsPage() {
+  const { t } = useTranslation();
   const { can } = useAuth();
   const [search, setSearch] = useState('');
   const [q] = useDebouncedValue(search.trim(), 250);
@@ -24,33 +26,33 @@ export function PartsPage() {
 
   return (
     <>
-      <PageHeader title="Parts">
+      <PageHeader title={t('part.title')}>
         {can('owner', 'advisor') && (
           <Button leftSection={<IconPlus size={16} />} onClick={newModal.open}>
-            New part
+            {t('part.new')}
           </Button>
         )}
       </PageHeader>
       <Group mb="md">
         <TextInput
           leftSection={<IconSearch size={16} />}
-          placeholder="Search by SKU or name"
+          placeholder={t('part.search')}
           style={{ flex: 1 }}
           value={search}
           onChange={(e) => setSearch(e.currentTarget.value)}
         />
-        <Switch label="Only low stock" checked={lowStock} onChange={(e) => setLowStock(e.currentTarget.checked)} />
+        <Switch label={t('part.lowStock')} checked={lowStock} onChange={(e) => setLowStock(e.currentTarget.checked)} />
       </Group>
       <QueryState isLoading={list.isLoading} error={list.error}>
         <Card withBorder p={0}>
           <Table>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>SKU</Table.Th>
-                <Table.Th>Name</Table.Th>
-                <Table.Th ta="right">Price</Table.Th>
-                <Table.Th ta="right">Cost</Table.Th>
-                <Table.Th ta="right">In stock</Table.Th>
+                <Table.Th>{t('part.sku')}</Table.Th>
+                <Table.Th>{t('part.name')}</Table.Th>
+                <Table.Th ta="right">{t('part.price')}</Table.Th>
+                <Table.Th ta="right">{t('part.cost')}</Table.Th>
+                <Table.Th ta="right">{t('part.inStock')}</Table.Th>
                 {can('owner', 'advisor') && <Table.Th />}
               </Table.Tr>
             </Table.Thead>
@@ -63,7 +65,7 @@ export function PartsPage() {
                   <Table.Td ta="right" c="dimmed">{formatMoney(p.costCents)}</Table.Td>
                   <Table.Td ta="right">
                     {p.qtyOnHand <= p.reorderLevel ? (
-                      <Badge color="red" variant="light">{p.qtyOnHand} (reorder at {p.reorderLevel})</Badge>
+                      <Badge color="red" variant="light">{t('part.reorderAt', { qty: p.qtyOnHand, level: p.reorderLevel })}</Badge>
                     ) : (
                       p.qtyOnHand
                     )}
@@ -72,13 +74,13 @@ export function PartsPage() {
                     <Table.Td w={40}>
                       <Menu position="bottom-end">
                         <Menu.Target>
-                          <Button variant="subtle" size="compact-sm" aria-label="Stock actions">
+                          <Button variant="subtle" size="compact-sm" aria-label={t('part.actions')}>
                             <IconDots size={16} />
                           </Button>
                         </Menu.Target>
                         <Menu.Dropdown>
-                          <Menu.Item onClick={() => setStockAction({ part: p, kind: 'receive' })}>Receive delivery</Menu.Item>
-                          <Menu.Item onClick={() => setStockAction({ part: p, kind: 'adjust' })}>Adjust stock</Menu.Item>
+                          <Menu.Item onClick={() => setStockAction({ part: p, kind: 'receive' })}>{t('part.receive')}</Menu.Item>
+                          <Menu.Item onClick={() => setStockAction({ part: p, kind: 'adjust' })}>{t('part.adjust')}</Menu.Item>
                         </Menu.Dropdown>
                       </Menu>
                     </Table.Td>
@@ -89,7 +91,7 @@ export function PartsPage() {
           </Table>
           {list.items.length === 0 && (
             <Text c="dimmed" ta="center" py="lg">
-              No parts found
+              {t('part.none')}
             </Text>
           )}
         </Card>
@@ -102,6 +104,7 @@ export function PartsPage() {
 }
 
 function NewPartModal({ opened, onClose }: { opened: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [sku, setSku] = useState('');
   const [name, setName] = useState('');
@@ -114,14 +117,14 @@ function NewPartModal({ opened, onClose }: { opened: boolean; onClose: () => voi
       api.post('/parts', { sku, name, costCents: toCents(Number(cost)), priceCents: toCents(Number(price)), reorderLevel: Number(reorderLevel) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/parts'] });
-      showSuccess('Part created. Receive a delivery to add stock.');
+      showSuccess(t('part.created'));
       onClose();
     },
     onError: showError,
   });
 
   return (
-    <Modal opened={opened} onClose={onClose} title="New part">
+    <Modal opened={opened} onClose={onClose} title={t('part.new')}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -129,15 +132,15 @@ function NewPartModal({ opened, onClose }: { opened: boolean; onClose: () => voi
         }}
       >
         <Stack>
-          <TextInput label="SKU" required value={sku} onChange={(e) => setSku(e.currentTarget.value)} />
-          <TextInput label="Name" required value={name} onChange={(e) => setName(e.currentTarget.value)} />
+          <TextInput label={t('part.sku')} required value={sku} onChange={(e) => setSku(e.currentTarget.value)} />
+          <TextInput label={t('part.name')} required value={name} onChange={(e) => setName(e.currentTarget.value)} />
           <Group grow>
-            <NumberInput label="Cost (€)" required min={0} decimalScale={2} value={cost} onChange={setCost} />
-            <NumberInput label="Price (€)" required min={0} decimalScale={2} value={price} onChange={setPrice} />
+            <NumberInput label={t('part.costEur')} required min={0} decimalScale={2} value={cost} onChange={setCost} />
+            <NumberInput label={t('part.priceEur')} required min={0} decimalScale={2} value={price} onChange={setPrice} />
           </Group>
-          <NumberInput label="Reorder level" description="Flag as low stock at or below this" min={0} value={reorderLevel} onChange={setReorderLevel} />
+          <NumberInput label={t('part.reorderLevel')} description={t('part.reorderHint')} min={0} value={reorderLevel} onChange={setReorderLevel} />
           <Button type="submit" loading={create.isPending}>
-            Create
+            {t('common.create')}
           </Button>
         </Stack>
       </form>
@@ -147,6 +150,7 @@ function NewPartModal({ opened, onClose }: { opened: boolean; onClose: () => voi
 
 /** Receiving adds stock (and can update the unit cost); adjusting corrects it after a count, up or down. */
 function StockModal({ action: { part, kind }, onClose }: { action: StockAction; onClose: () => void }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [qty, setQty] = useState<number | string>(kind === 'receive' ? 1 : '');
   const [cost, setCost] = useState<number | string>(part.costCents / 100);
@@ -158,14 +162,14 @@ function StockModal({ action: { part, kind }, onClose }: { action: StockAction; 
         : api.post(`/parts/${part.id}/adjust`, { qtyDelta: Number(qty) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/parts'] });
-      showSuccess('Stock updated');
+      showSuccess(t('part.stockUpdated'));
       onClose();
     },
     onError: showError,
   });
 
   return (
-    <Modal opened onClose={onClose} title={`${kind === 'receive' ? 'Receive delivery' : 'Adjust stock'}: ${part.sku}`}>
+    <Modal opened onClose={onClose} title={t('part.stockTitle', { action: t(`part.${kind}`), sku: part.sku })}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -174,18 +178,18 @@ function StockModal({ action: { part, kind }, onClose }: { action: StockAction; 
       >
         <Stack>
           <Text size="sm">
-            {part.name}: <b>{part.qtyOnHand}</b> in stock
+            <Trans i18nKey="part.inStockNow" values={{ name: part.name, qty: part.qtyOnHand }} components={{ b: <b /> }} />
           </Text>
           {kind === 'receive' ? (
             <>
-              <NumberInput label="Quantity received" required min={1} value={qty} onChange={setQty} />
-              <NumberInput label="Unit cost (€)" min={0} decimalScale={2} value={cost} onChange={setCost} />
+              <NumberInput label={t('part.qtyReceived')} required min={1} value={qty} onChange={setQty} />
+              <NumberInput label={t('part.unitCostEur')} min={0} decimalScale={2} value={cost} onChange={setCost} />
             </>
           ) : (
-            <NumberInput label="Change" description="Negative to remove (damaged, lost), positive to add" required value={qty} onChange={setQty} />
+            <NumberInput label={t('part.change')} description={t('part.changeHint')} required value={qty} onChange={setQty} />
           )}
           <Button type="submit" loading={save.isPending} disabled={qty === '' || Number(qty) === 0}>
-            Save
+            {t('common.save')}
           </Button>
         </Stack>
       </form>

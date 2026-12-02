@@ -6,19 +6,21 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { useTranslation } from 'react-i18next';
 import { api, query } from '../api/client';
 import type { AppointmentListItem } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { PageHeader, QueryState, StatusBadge } from '../components/common';
 import { MechanicPicker, useStaff, VehiclePicker } from '../components/pickers';
 import { showError, showSuccess } from '../lib/errors';
-import { APPOINTMENT_STATUS, formatDate, formatTime } from '../lib/format';
+import { formatDate, formatTime } from '../lib/format';
 
 /** Monday of the week containing `d` (dayjs weeks start on Sunday). */
 const mondayOf = (d: Dayjs) => d.startOf('day').subtract((d.day() + 6) % 7, 'day');
 
 /** A week of appointments, Monday to Saturday. Mechanics see only their own (the API filters). */
 export function AppointmentsPage() {
+  const { t } = useTranslation();
   const { can } = useAuth();
   const { nameOf } = useStaff();
   const queryClient = useQueryClient();
@@ -41,19 +43,19 @@ export function AppointmentsPage() {
 
   return (
     <>
-      <PageHeader title="Appointments">
-        <ActionIcon variant="default" size="lg" onClick={() => setWeekStart(weekStart.subtract(7, 'day'))} aria-label="Previous week">
+      <PageHeader title={t('appointment.title')}>
+        <ActionIcon variant="default" size="lg" onClick={() => setWeekStart(weekStart.subtract(7, 'day'))} aria-label={t('appointment.prevWeek')}>
           <IconChevronLeft size={18} />
         </ActionIcon>
         <Button variant="default" onClick={() => setWeekStart(mondayOf(dayjs()))}>
-          This week
+          {t('appointment.thisWeek')}
         </Button>
-        <ActionIcon variant="default" size="lg" onClick={() => setWeekStart(weekStart.add(7, 'day'))} aria-label="Next week">
+        <ActionIcon variant="default" size="lg" onClick={() => setWeekStart(weekStart.add(7, 'day'))} aria-label={t('appointment.nextWeek')}>
           <IconChevronRight size={18} />
         </ActionIcon>
         {can('owner', 'advisor') && (
           <Button leftSection={<IconPlus size={16} />} onClick={newModal.open}>
-            Book
+            {t('appointment.book')}
           </Button>
         )}
       </PageHeader>
@@ -76,13 +78,13 @@ export function AppointmentsPage() {
                         {can('owner', 'advisor') && a.status === 'booked' && (
                           <Menu position="bottom-end">
                             <Menu.Target>
-                              <ActionIcon variant="subtle" size="sm" aria-label="Appointment actions">
+                              <ActionIcon variant="subtle" size="sm" aria-label={t('appointment.actions')}>
                                 <IconDots size={14} />
                               </ActionIcon>
                             </Menu.Target>
                             <Menu.Dropdown>
-                              <Menu.Item onClick={() => setStatus.mutate({ id: a.id, status: 'done' })}>Mark done</Menu.Item>
-                              <Menu.Item color="red" onClick={() => setStatus.mutate({ id: a.id, status: 'cancelled' })}>Cancel</Menu.Item>
+                              <Menu.Item onClick={() => setStatus.mutate({ id: a.id, status: 'done' })}>{t('appointment.markDone')}</Menu.Item>
+                              <Menu.Item color="red" onClick={() => setStatus.mutate({ id: a.id, status: 'cancelled' })}>{t('appointment.cancel')}</Menu.Item>
                             </Menu.Dropdown>
                           </Menu>
                         )}
@@ -92,10 +94,10 @@ export function AppointmentsPage() {
                       </Text>
                       {can('owner', 'advisor') && <Text size="xs" c="dimmed">{nameOf(a.mechanicId)}</Text>}
                       {a.note && <Text size="xs" lineClamp={2}>{a.note}</Text>}
-                      {a.status !== 'booked' && <StatusBadge status={a.status} map={APPOINTMENT_STATUS} />}
+                      {a.status !== 'booked' && <StatusBadge kind="appointment" status={a.status} />}
                     </Card>
                   ))}
-                  {items.length === 0 && <Text size="xs" c="dimmed">Free</Text>}
+                  {items.length === 0 && <Text size="xs" c="dimmed">{t('appointment.free')}</Text>}
                 </Stack>
               </Card>
             );
@@ -108,6 +110,7 @@ export function AppointmentsPage() {
 }
 
 function BookModal({ opened, onClose }: { opened: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [vehicleId, setVehicleId] = useState<string | null>(null);
   const [mechanicId, setMechanicId] = useState<string | null>(null);
@@ -130,14 +133,14 @@ function BookModal({ opened, onClose }: { opened: boolean; onClose: () => void }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['appointments'] });
-      showSuccess('Booked');
+      showSuccess(t('appointment.booked'));
       onClose();
     },
     onError: showError, // 409 OVERLAP: the mechanic is busy then
   });
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Book an appointment">
+    <Modal opened={opened} onClose={onClose} title={t('appointment.bookTitle')}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -148,13 +151,13 @@ function BookModal({ opened, onClose }: { opened: boolean; onClose: () => void }
           <VehiclePicker value={vehicleId} onChange={setVehicleId} required />
           <MechanicPicker value={mechanicId} onChange={setMechanicId} required />
           <Group grow>
-            <DateInput label="Date" required value={date} onChange={setDate} valueFormat="DD MMM YYYY" />
-            <TimeInput label="Start" required value={time} onChange={(e) => setTime(e.currentTarget.value)} />
+            <DateInput label={t('appointment.date')} required value={date} onChange={setDate} valueFormat="DD MMM YYYY" />
+            <TimeInput label={t('appointment.start')} required value={time} onChange={(e) => setTime(e.currentTarget.value)} />
           </Group>
-          <NumberInput label="Duration (hours)" min={0.25} max={12} step={0.5} decimalScale={2} value={hours} onChange={setHours} />
-          <Textarea label="Note" autosize value={note} onChange={(e) => setNote(e.currentTarget.value)} />
+          <NumberInput label={t('appointment.duration')} min={0.25} max={12} step={0.5} decimalScale={2} value={hours} onChange={setHours} />
+          <Textarea label={t('appointment.note')} autosize value={note} onChange={(e) => setNote(e.currentTarget.value)} />
           <Button type="submit" loading={book.isPending} disabled={!vehicleId || !mechanicId || !date || !time}>
-            Book
+            {t('appointment.book')}
           </Button>
         </Stack>
       </form>

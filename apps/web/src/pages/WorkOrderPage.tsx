@@ -18,25 +18,26 @@ import { IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { useTranslation } from 'react-i18next';
 import { api, ApiError, query } from '../api/client';
 import type { Invoice, InvoiceDetail, Page, Role, WorkOrderDetail, WorkOrderStatus } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { PageHeader, QueryState, StatusBadge } from '../components/common';
 import { MechanicPicker, PartPicker, useStaff } from '../components/pickers';
 import { showError, showSuccess } from '../lib/errors';
-import { formatDateTime, formatKm, formatMoney, laborNetCents, lineVatCents, toCents, WORK_ORDER_STATUS } from '../lib/format';
+import { formatDateTime, formatKm, formatMoney, laborNetCents, lineVatCents, toCents } from '../lib/format';
 
 /** The buttons for each status. Mirrors the API's state machine; the API has the final say. */
-const ACTIONS: Record<WorkOrderStatus, { to: WorkOrderStatus; label: string; color?: string; roles: Role[] }[]> = {
+const ACTIONS: Record<WorkOrderStatus, { to: WorkOrderStatus; label: 'approve' | 'start' | 'markDone' | 'cancel'; color?: string; roles: Role[] }[]> = {
   draft: [
-    { to: 'approved', label: 'Customer approved', roles: ['owner', 'advisor'] },
-    { to: 'cancelled', label: 'Cancel', color: 'red', roles: ['owner', 'advisor'] },
+    { to: 'approved', label: 'approve', roles: ['owner', 'advisor'] },
+    { to: 'cancelled', label: 'cancel', color: 'red', roles: ['owner', 'advisor'] },
   ],
   approved: [
-    { to: 'in_progress', label: 'Start work', roles: ['owner', 'advisor', 'mechanic'] },
-    { to: 'cancelled', label: 'Cancel', color: 'red', roles: ['owner', 'advisor'] },
+    { to: 'in_progress', label: 'start', roles: ['owner', 'advisor', 'mechanic'] },
+    { to: 'cancelled', label: 'cancel', color: 'red', roles: ['owner', 'advisor'] },
   ],
-  in_progress: [{ to: 'done', label: 'Mark done', color: 'green', roles: ['owner', 'advisor', 'mechanic'] }],
+  in_progress: [{ to: 'done', label: 'markDone', color: 'green', roles: ['owner', 'advisor', 'mechanic'] }],
   done: [],
   invoiced: [],
   cancelled: [],
@@ -59,6 +60,7 @@ export function WorkOrderPage() {
 }
 
 function WorkOrderView({ wo }: { wo: WorkOrderDetail }) {
+  const { t } = useTranslation();
   const { can } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -87,7 +89,7 @@ function WorkOrderView({ wo }: { wo: WorkOrderDetail }) {
     onSuccess: (invoice) => {
       refresh();
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
-      showSuccess(`Invoice ${invoice.number} issued`);
+      showSuccess(t('workOrder.invoiceIssued', { number: invoice.number }));
       navigate(`/invoices/${invoice.id}`);
     },
     onError,
@@ -105,7 +107,7 @@ function WorkOrderView({ wo }: { wo: WorkOrderDetail }) {
       <PageHeader
         title={
           <Group gap="sm">
-            Work order #{wo.number} <StatusBadge status={wo.status} map={WORK_ORDER_STATUS} />
+            {t('workOrder.title', { number: wo.number })} <StatusBadge kind="workOrder" status={wo.status} />
           </Group>
         }
       >
@@ -119,17 +121,17 @@ function WorkOrderView({ wo }: { wo: WorkOrderDetail }) {
               loading={transition.isPending && transition.variables === a.to}
               onClick={() => transition.mutate(a.to)}
             >
-              {a.label}
+              {t(`workOrder.${a.label}`)}
             </Button>
           ))}
         {wo.status === 'done' && can('owner', 'advisor') && (
           <Button color="teal" loading={issueInvoice.isPending} onClick={() => issueInvoice.mutate()}>
-            Issue invoice
+            {t('workOrder.issueInvoice')}
           </Button>
         )}
         {liveInvoice && (
           <Button component={Link} to={`/invoices/${liveInvoice.id}`} variant="light">
-            Invoice {liveInvoice.number}
+            {t('workOrder.invoiceLink', { number: liveInvoice.number })}
           </Button>
         )}
       </PageHeader>
@@ -157,6 +159,7 @@ function Details({ wo, editable, onSaved, onError }: {
   onSaved: () => void;
   onError: (e: unknown) => void;
 }) {
+  const { t } = useTranslation();
   const { can } = useAuth();
   const [complaint, setComplaint] = useState(wo.complaint);
   const [diagnosis, setDiagnosis] = useState(wo.diagnosis ?? '');
@@ -172,7 +175,7 @@ function Details({ wo, editable, onSaved, onError }: {
       }),
     onSuccess: () => {
       onSaved();
-      showSuccess('Saved');
+      showSuccess(t('common.saved'));
     },
     onError,
   });
@@ -183,36 +186,36 @@ function Details({ wo, editable, onSaved, onError }: {
     <Card withBorder>
       <Stack gap="sm">
         <div>
-          <Text size="xs" c="dimmed">Vehicle</Text>
+          <Text size="xs" c="dimmed">{t('fields.vehicle')}</Text>
           <Anchor component={Link} to={`/vehicles/${wo.vehicle.id}`} fw={600}>
             {wo.vehicle.plate} · {wo.vehicle.make} {wo.vehicle.model}
           </Anchor>
         </div>
         <Group grow>
           <div>
-            <Text size="xs" c="dimmed">Opened</Text>
+            <Text size="xs" c="dimmed">{t('workOrder.opened')}</Text>
             <Text size="sm">{formatDateTime(wo.openedAt)}</Text>
           </div>
           <div>
-            <Text size="xs" c="dimmed">Completed</Text>
+            <Text size="xs" c="dimmed">{t('workOrder.completed')}</Text>
             <Text size="sm">{wo.completedAt ? formatDateTime(wo.completedAt) : '—'}</Text>
           </div>
         </Group>
         <Divider />
         {editable ? (
           <>
-            <Textarea label="Complaint" autosize minRows={2} value={complaint} disabled={!can('owner', 'advisor')} onChange={(e) => setComplaint(e.currentTarget.value)} />
-            <Textarea label="Diagnosis" placeholder="What the mechanic found" autosize minRows={3} value={diagnosis} onChange={(e) => setDiagnosis(e.currentTarget.value)} />
-            <NumberInput label="Mileage (km)" min={0} thousandSeparator=" " value={mileage} onChange={setMileage} />
+            <Textarea label={t('workOrder.complaint')} autosize minRows={2} value={complaint} disabled={!can('owner', 'advisor')} onChange={(e) => setComplaint(e.currentTarget.value)} />
+            <Textarea label={t('workOrder.diagnosis')} placeholder={t('workOrder.diagnosisPlaceholder')} autosize minRows={3} value={diagnosis} onChange={(e) => setDiagnosis(e.currentTarget.value)} />
+            <NumberInput label={t('fields.mileageKm')} min={0} thousandSeparator=" " value={mileage} onChange={setMileage} />
             <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!dirty || !complaint.trim()}>
-              Save details
+              {t('workOrder.saveDetails')}
             </Button>
           </>
         ) : (
           <>
-            <Field label="Complaint" value={wo.complaint} />
-            <Field label="Diagnosis" value={wo.diagnosis ?? '—'} />
-            <Field label="Mileage" value={formatKm(wo.mileageInKm)} />
+            <Field label={t('workOrder.complaint')} value={wo.complaint} />
+            <Field label={t('workOrder.diagnosis')} value={wo.diagnosis ?? '—'} />
+            <Field label={t('fields.mileage')} value={formatKm(wo.mileageInKm)} />
           </>
         )}
       </Stack>
@@ -228,6 +231,7 @@ const Field = ({ label, value }: { label: string; value: string }) => (
 );
 
 function LaborLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: boolean; onChanged: () => void }) {
+  const { t } = useTranslation();
   const { nameOf } = useStaff();
   const [description, setDescription] = useState('');
   const [hours, setHours] = useState<number | string>(1);
@@ -251,15 +255,15 @@ function LaborLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: 
 
   return (
     <Card withBorder>
-      <Title order={5} mb="sm">Labour</Title>
+      <Title order={5} mb="sm">{t('workOrder.labour')}</Title>
       <Table>
         <Table.Thead>
           <Table.Tr>
-            <Table.Th>Work</Table.Th>
-            <Table.Th>Mechanic</Table.Th>
-            <Table.Th ta="right">Hours</Table.Th>
-            <Table.Th ta="right">Rate</Table.Th>
-            <Table.Th ta="right">Net</Table.Th>
+            <Table.Th>{t('workOrder.work')}</Table.Th>
+            <Table.Th>{t('fields.mechanic')}</Table.Th>
+            <Table.Th ta="right">{t('workOrder.hours')}</Table.Th>
+            <Table.Th ta="right">{t('workOrder.rate')}</Table.Th>
+            <Table.Th ta="right">{t('common.net')}</Table.Th>
             {canEdit && <Table.Th />}
           </Table.Tr>
         </Table.Thead>
@@ -273,7 +277,7 @@ function LaborLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: 
               <Table.Td ta="right">{formatMoney(laborNetCents(l.hours, l.rateCents))}</Table.Td>
               {canEdit && (
                 <Table.Td>
-                  <ActionIcon variant="subtle" color="red" onClick={() => remove.mutate(l.id)} aria-label="Remove line">
+                  <ActionIcon variant="subtle" color="red" onClick={() => remove.mutate(l.id)} aria-label={t('common.removeLine')}>
                     <IconTrash size={16} />
                   </ActionIcon>
                 </Table.Td>
@@ -282,7 +286,7 @@ function LaborLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: 
           ))}
           {wo.laborLines.length === 0 && (
             <Table.Tr>
-              <Table.Td colSpan={6} c="dimmed">No labour yet</Table.Td>
+              <Table.Td colSpan={6} c="dimmed">{t('workOrder.noLabour')}</Table.Td>
             </Table.Tr>
           )}
         </Table.Tbody>
@@ -295,12 +299,12 @@ function LaborLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: 
           }}
         >
           <Group mt="sm" align="end" wrap="wrap">
-            <TextInput label="Work" placeholder="e.g. Replace front pads" required style={{ flex: 2, minWidth: 180 }} value={description} onChange={(e) => setDescription(e.currentTarget.value)} />
+            <TextInput label={t('workOrder.work')} placeholder={t('workOrder.workPlaceholder')} required style={{ flex: 2, minWidth: 180 }} value={description} onChange={(e) => setDescription(e.currentTarget.value)} />
             <MechanicPicker value={mechanicId} onChange={setMechanicId} clearable style={{ flex: 1, minWidth: 150 }} />
-            <NumberInput label="Hours" min={0.01} step={0.25} decimalScale={2} w={90} value={hours} onChange={setHours} />
-            <NumberInput label="Rate €/h" min={0} decimalScale={2} w={100} value={rate} onChange={setRate} />
+            <NumberInput label={t('workOrder.hours')} min={0.01} step={0.25} decimalScale={2} w={90} value={hours} onChange={setHours} />
+            <NumberInput label={t('workOrder.ratePerHour')} min={0} decimalScale={2} w={100} value={rate} onChange={setRate} />
             <Button type="submit" loading={add.isPending} disabled={!description.trim()}>
-              Add
+              {t('common.add')}
             </Button>
           </Group>
         </form>
@@ -310,6 +314,7 @@ function LaborLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: 
 }
 
 function PartLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: boolean; onChanged: () => void }) {
+  const { t } = useTranslation();
   const [partId, setPartId] = useState<string | null>(null);
   const [qty, setQty] = useState<number | string>(1);
 
@@ -330,14 +335,14 @@ function PartLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: b
 
   return (
     <Card withBorder>
-      <Title order={5} mb="sm">Parts</Title>
+      <Title order={5} mb="sm">{t('workOrder.parts')}</Title>
       <Table>
         <Table.Thead>
           <Table.Tr>
-            <Table.Th>Part</Table.Th>
-            <Table.Th ta="right">Qty</Table.Th>
-            <Table.Th ta="right">Unit price</Table.Th>
-            <Table.Th ta="right">Net</Table.Th>
+            <Table.Th>{t('workOrder.part')}</Table.Th>
+            <Table.Th ta="right">{t('workOrder.qty')}</Table.Th>
+            <Table.Th ta="right">{t('workOrder.unitPrice')}</Table.Th>
+            <Table.Th ta="right">{t('common.net')}</Table.Th>
             {canEdit && <Table.Th />}
           </Table.Tr>
         </Table.Thead>
@@ -352,7 +357,7 @@ function PartLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: b
               <Table.Td ta="right">{formatMoney(l.qty * l.unitPriceCents)}</Table.Td>
               {canEdit && (
                 <Table.Td>
-                  <ActionIcon variant="subtle" color="red" onClick={() => remove.mutate(l.id)} aria-label="Remove line">
+                  <ActionIcon variant="subtle" color="red" onClick={() => remove.mutate(l.id)} aria-label={t('common.removeLine')}>
                     <IconTrash size={16} />
                   </ActionIcon>
                 </Table.Td>
@@ -361,7 +366,7 @@ function PartLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: b
           ))}
           {wo.partLines.length === 0 && (
             <Table.Tr>
-              <Table.Td colSpan={5} c="dimmed">No parts yet</Table.Td>
+              <Table.Td colSpan={5} c="dimmed">{t('workOrder.noParts')}</Table.Td>
             </Table.Tr>
           )}
         </Table.Tbody>
@@ -375,16 +380,16 @@ function PartLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: b
         >
           <Group mt="sm" align="end" wrap="wrap">
             <PartPicker value={partId} onChange={setPartId} style={{ flex: 1, minWidth: 260 }} />
-            <NumberInput label="Qty" min={1} w={80} value={qty} onChange={setQty} />
+            <NumberInput label={t('workOrder.qty')} min={1} w={80} value={qty} onChange={setQty} />
             <Button type="submit" loading={add.isPending} disabled={!partId}>
-              Add
+              {t('common.add')}
             </Button>
           </Group>
         </form>
       )}
       {canEdit && (
         <Text size="xs" c="dimmed" mt="xs">
-          Stock is taken when the order is marked done.
+          {t('workOrder.stockNote')}
         </Text>
       )}
     </Card>
@@ -393,6 +398,7 @@ function PartLines({ wo, canEdit, onChanged }: { wo: WorkOrderDetail; canEdit: b
 
 /** A preview using the same rounding as the invoice; the issued invoice is the official figure. */
 function Totals({ wo }: { wo: WorkOrderDetail }) {
+  const { t } = useTranslation();
   const lines = [
     ...wo.laborLines.map((l) => ({ net: laborNetCents(l.hours, l.rateCents), vatBp: l.vatBp })),
     ...wo.partLines.map((l) => ({ net: l.qty * l.unitPriceCents, vatBp: l.vatBp })),
@@ -402,9 +408,9 @@ function Totals({ wo }: { wo: WorkOrderDetail }) {
   return (
     <Card withBorder>
       <Group justify="flex-end" gap="xl">
-        <Text>Net: <b>{formatMoney(net)}</b></Text>
-        <Text>VAT: <b>{formatMoney(vat)}</b></Text>
-        <Text size="lg">Total: <b>{formatMoney(net + vat)}</b></Text>
+        <Text>{t('common.net')}: <b>{formatMoney(net)}</b></Text>
+        <Text>{t('common.vat')}: <b>{formatMoney(vat)}</b></Text>
+        <Text size="lg">{t('common.total')}: <b>{formatMoney(net + vat)}</b></Text>
       </Group>
     </Card>
   );

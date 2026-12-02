@@ -3,6 +3,7 @@ import { useDisclosure } from '@mantine/hooks';
 import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
+import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import type { CustomerDetail } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
@@ -12,6 +13,7 @@ import { showError, showSuccess } from '../lib/errors';
 
 export function CustomerPage() {
   const { id = '' } = useParams();
+  const { t } = useTranslation();
   const { can } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -27,7 +29,7 @@ export function CustomerPage() {
     mutationFn: () => api.delete(`/customers/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/customers'] });
-      showSuccess('Customer deleted');
+      showSuccess(t('customer.deleted'));
       navigate('/customers');
     },
     onError: showError, // 409 IN_USE while they still own vehicles
@@ -41,16 +43,16 @@ export function CustomerPage() {
             {can('owner', 'advisor') && (
               <>
                 <Button variant="default" leftSection={<IconPencil size={16} />} onClick={editModal.open}>
-                  Edit
+                  {t('common.edit')}
                 </Button>
                 <Button
                   variant="light"
                   color="red"
                   leftSection={<IconTrash size={16} />}
                   loading={remove.isPending}
-                  onClick={() => window.confirm(`Delete ${customer.name}?`) && remove.mutate()}
+                  onClick={() => window.confirm(t('customer.confirmDelete', { name: customer.name })) && remove.mutate()}
                 >
-                  Delete
+                  {t('common.delete')}
                 </Button>
               </>
             )}
@@ -59,21 +61,21 @@ export function CustomerPage() {
             <Grid.Col span={{ base: 12, md: 4 }}>
               <Card withBorder>
                 <Stack gap="xs">
-                  <Info label="Type" value={customer.type === 'company' ? 'Company' : 'Person'} />
-                  <Info label="Phone" value={customer.phone} />
-                  <Info label="Email" value={customer.email} />
-                  {customer.type === 'company' && <Info label="VAT number" value={customer.vatNumber} />}
-                  <Info label="Notes" value={customer.notes} />
+                  <Info label={t('fields.type')} value={t(`customer.${customer.type}`)} />
+                  <Info label={t('fields.phone')} value={customer.phone} />
+                  <Info label={t('fields.email')} value={customer.email} />
+                  {customer.type === 'company' && <Info label={t('fields.vatNumber')} value={customer.vatNumber} />}
+                  <Info label={t('fields.notes')} value={customer.notes} />
                 </Stack>
               </Card>
             </Grid.Col>
             <Grid.Col span={{ base: 12, md: 8 }}>
               <Card withBorder>
                 <Group justify="space-between" mb="sm">
-                  <Title order={5}>Vehicles</Title>
+                  <Title order={5}>{t('customer.vehicles')}</Title>
                   {can('owner', 'advisor') && (
                     <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={vehicleModal.open}>
-                      Add vehicle
+                      {t('vehicle.add')}
                     </Button>
                   )}
                 </Group>
@@ -88,7 +90,7 @@ export function CustomerPage() {
                     ))}
                   </Table.Tbody>
                 </Table>
-                {customer.vehicles.length === 0 && <Text c="dimmed">No vehicles yet</Text>}
+                {customer.vehicles.length === 0 && <Text c="dimmed">{t('customer.noVehicles')}</Text>}
               </Card>
             </Grid.Col>
           </Grid>

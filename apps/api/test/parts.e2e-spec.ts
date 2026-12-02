@@ -100,6 +100,7 @@ describe('parts and stock', () => {
     await api(app).post(`/api/v1/parts/${part.id}/receive`).set(bearer(other.accessToken)).send({ qty: 5 }).expect(404);
     const dup = await api(app).post('/api/v1/parts').set(bearer(shop.accessToken)).send({ sku: 'SHARED-SKU', name: 'x', costCents: 1, priceCents: 1 }).expect(409);
     expect(dup.body.code).toBe('ALREADY_EXISTS');
+    expect(dup.body.details).toEqual({ constraint: 'parts_shop_id_sku_key' });
   });
 
   it('keeps qty_on_hand equal to the sum of the ledger for every part', async () => {
