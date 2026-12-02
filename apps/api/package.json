@@ -10,7 +10,8 @@
     "migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts latest",
     "migrate:down": "tsx --env-file-if-exists=.env src/db/migrate.ts down",
     "db:codegen": "kysely-codegen --dialect postgres --exclude-pattern 'kysely_migration*' --out-file src/db/types.ts",
-    "seed": "tsx --env-file-if-exists=.env seed.ts"
+    "seed": "tsx --env-file-if-exists=.env seed.ts",
+    "migrate:prod": "node dist/db/migrate.js latest"
   },
   "type": "commonjs",
   "private": true,

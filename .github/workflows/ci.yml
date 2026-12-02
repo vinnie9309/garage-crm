@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: garage
+          POSTGRES_PASSWORD: garage
+          POSTGRES_DB: garage
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U garage -d garage"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://garage:garage@localhost:5432/garage
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+      - name: Migrations apply, fully roll back, and re-apply
+        run: |
+          npm run migrate
+          for _ in src/migrations/*.ts; do npm run -s migrate:down; done
+          npm run migrate
+
+      - name: Generated DB types match the schema
+        run: |
+          npm run db:codegen
+          git diff --exit-code src/db/types.ts
+
+      - name: Seed runs
+        run: npm run seed
+
+      - name: Docker image builds, migrates and passes its health check
+        run: |
+          docker build -t garage-api .
+          docker run --rm --network host -e DATABASE_URL garage-api npm run migrate:prod
+          docker run -d --name api --network host -e DATABASE_URL garage-api
+          for _ in $(seq 1 30); do
+            if curl -fs localhost:3000/api/v1/health; then exit 0; fi
+            sleep 1
+          done
+          docker logs api
+          exit 1

@@ -18,7 +18,7 @@ A CRM/ERP for independent car repair shops: customers, vehicles, work orders, pa
 | Validation | Zod (`nestjs-zod`) → OpenAPI/Swagger | One schema covers validation and docs |
 | Auth | JWT access token (15 min) + rotating refresh token (hashed in DB), argon2 passwords | |
 | Tests | Vitest + Testcontainers (real Postgres) | |
-| Infra | Docker Compose (api + postgres), GitHub Actions CI, deploy to Railway/Fly.io | |
+| Infra | Docker Compose locally; Docker image, GitHub Actions CI; Neon (Postgres) + Railway (app) + Cloudflare R2 (files) | Standard interfaces only (Postgres, S3 API, Docker), so each provider can be swapped. See [DEPLOY.md](DEPLOY.md) |
 | Frontend (later) | React + Vite + TanStack Query | |
 
 ---
@@ -255,12 +255,13 @@ garage-crm/
 | # | Deliverable | Done when |
 |---|---|---|
 | 1 | Nest skeleton, Docker Compose, Kysely, migrations for all tables, seed script | `docker compose up && npm run migrate && npm run seed` gives a populated DB |
+| 1b | Dockerfile, CI pipeline, deployment (moved up from Phase 7 so every later phase goes live on merge) | CI is green; `/api/v1/health` responds on the public URL |
 | 2 | Auth, users and roles, tenant transaction + RLS, customers and vehicles with search | Integration tests pass, including tenant isolation |
 | 3 | Work orders, lines and state machine; inventory and stock ledger | Stock race test and ledger invariant test pass |
 | 4 | Invoices, payments, gap-free numbering | Concurrent numbering test passes |
 | 5 | Appointments with exclusion constraint; reports | Double-booking test passes; reports return correct seeded totals |
 | 6 | (optional) Vehicle inspections: templates, checklist per work order, convert `soon`/`urgent` items into labor lines | Converting an item creates exactly one labor line (a second attempt returns 409); editing a template doesn't change past inspections |
-| 7 | CI pipeline, Swagger docs, deployment, README with diagram | Green CI badge and a public demo URL with demo login |
+| 7 | Swagger docs, README with architecture diagram, demo login on the public URL | A recruiter can try the API from the README alone |
 | 8 | (optional) React frontend: job board (kanban by status), vehicle lookup, invoice PDF | |
 
 ---
