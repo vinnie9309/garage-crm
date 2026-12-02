@@ -24,6 +24,8 @@ import { InvoicePage } from './pages/InvoicePage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { LoginPage } from './pages/LoginPage';
 import { PartsPage } from './pages/PartsPage';
+import { RegisterPage } from './pages/RegisterPage';
+import { StaffPage } from './pages/StaffPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { VehiclePage } from './pages/VehiclePage';
 import { VehiclesPage } from './pages/VehiclesPage';
@@ -65,6 +67,7 @@ function App() {
       <BrowserRouter>
         <Routes key={i18n.language}>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
           <Route element={<RequireAuth />}>
             <Route element={<Layout />}>
               <Route index element={<BoardPage />} />
@@ -78,6 +81,7 @@ function App() {
               <Route path="invoices" element={<InvoicesPage />} />
               <Route path="invoices/:id" element={<InvoicePage />} />
               <Route path="reports" element={<ReportsPage />} />
+              <Route path="staff" element={<StaffPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Route>

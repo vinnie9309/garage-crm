@@ -7,9 +7,19 @@ interface Auth {
   /** undefined while checking a saved session on page load; null when logged out. */
   user: User | null | undefined;
   login: (email: string, password: string) => Promise<void>;
+  /** Creates a new shop with this user as its owner, then logs them in. */
+  registerShop: (input: RegisterShopInput) => Promise<void>;
   logout: () => Promise<void>;
   /** True if the user has one of these roles. */
   can: (...roles: Role[]) => boolean;
+}
+
+export interface RegisterShopInput {
+  shopName: string;
+  vatNumber?: string;
+  fullName: string;
+  email: string;
+  password: string;
 }
 
 const AuthContext = createContext<Auth | null>(null);
@@ -42,6 +52,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(await api.get<User>('/auth/me'));
   }, []);
 
+  const registerShop = useCallback(async (input: RegisterShopInput) => {
+    setTokens(await api.post('/auth/register-shop', input));
+    setUser(await api.get<User>('/auth/me'));
+  }, []);
+
   const logout = useCallback(async () => {
     const refreshToken = localStorage.getItem('garage-crm.refreshToken');
     if (refreshToken) await api.post('/auth/logout', { refreshToken }).catch(() => undefined);
@@ -50,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const can = useCallback((...roles: Role[]) => !!user && roles.includes(user.role), [user]);
 
-  return <AuthContext.Provider value={{ user, login, logout, can }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, login, registerShop, logout, can }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
