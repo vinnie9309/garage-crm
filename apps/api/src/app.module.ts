@@ -11,6 +11,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { AppointmentsModule } from './modules/appointments/appointments.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { InvoicesModule } from './modules/invoices/invoices.module';
+import { PartOrdersModule } from './modules/part-orders/part-orders.module';
 import { PartsModule } from './modules/parts/parts.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { UsersModule } from './modules/users/users.module';
@@ -30,6 +31,7 @@ import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
     CustomersModule,
     VehiclesModule,
     PartsModule,
+    PartOrdersModule,
     WorkOrdersModule,
     InvoicesModule,
     AppointmentsModule,

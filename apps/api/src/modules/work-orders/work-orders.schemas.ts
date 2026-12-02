@@ -69,17 +69,53 @@ export const UpdateLaborLineSchema = z
   .refine(nonEmpty, 'Provide at least one field to change');
 export type UpdateLaborLineInput = z.output<typeof UpdateLaborLineSchema>;
 
-/** The unit price is copied from the part; adding a part already on the order raises its qty. */
-export const CreatePartLineSchema = z.object({
-  partId: z.uuid(),
-  qty: z.number().int().min(1).max(10_000),
-  vatBp: vatBp.default(DEFAULT_VAT_BP),
-});
+const qty = z.number().int().min(1).max(10_000);
+export const supplierName = z.string().trim().min(1).max(200);
+const expectedOn = z.iso.date();
+
+/** A part can be added as already ordered, e.g. from the orders page. */
+const orderFields = {
+  orderStatus: z.enum(['needed', 'ordered']).optional(),
+  supplierName: supplierName.nullish(),
+  expectedOn: expectedOn.nullish(),
+};
+
+/**
+ * A part from the catalogue (its price is copied; adding one already on the
+ * order raises its qty), or one typed in with its own name and price, which
+ * never touches stock. Without an orderStatus, a catalogue part the stock
+ * covers counts as received and any other part needs ordering.
+ */
+export const CreatePartLineSchema = z.union([
+  z.object({ partId: z.uuid(), qty, vatBp: vatBp.default(DEFAULT_VAT_BP), ...orderFields }).strict(),
+  z
+    .object({
+      name: z.string().trim().min(1).max(200),
+      sku: z.string().trim().max(60).transform((s) => s || null).nullish(),
+      qty,
+      unitPriceCents: cents,
+      vatBp: vatBp.default(DEFAULT_VAT_BP),
+      ...orderFields,
+    })
+    .strict(),
+]);
 export type CreatePartLineInput = z.output<typeof CreatePartLineSchema>;
 
-/** unitPriceCents can be lowered for a discount; it never follows later catalogue price changes. */
+export const PART_ORDER_STATUSES = ['needed', 'ordered', 'received'] as const;
+
+/**
+ * unitPriceCents can be lowered for a discount; it never follows later catalogue price changes.
+ * The order fields track the part's way to the shop; a new supplier name adds the supplier.
+ */
 export const UpdatePartLineSchema = z
-  .object({ qty: z.number().int().min(1).max(10_000), unitPriceCents: cents, vatBp })
+  .object({
+    qty,
+    unitPriceCents: cents,
+    vatBp,
+    orderStatus: z.enum(PART_ORDER_STATUSES),
+    supplierName: supplierName.nullable(),
+    expectedOn: expectedOn.nullable(),
+  })
   .partial()
   .refine(nonEmpty, 'Provide at least one field to change');
 export type UpdatePartLineInput = z.output<typeof UpdatePartLineSchema>;

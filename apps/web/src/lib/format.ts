@@ -1,4 +1,4 @@
-import type { AppointmentStatus, InvoiceStatus, WorkOrderStatus } from '../api/types';
+import type { AppointmentStatus, InvoiceStatus, PartOrderStatus, WorkOrderStatus } from '../api/types';
 import { intlLocale } from '../i18n';
 
 /** Formatters for one locale, built once. Bulgaria has used the euro since 1 January 2026. */
@@ -23,6 +23,9 @@ export const formatTime = (iso: string) => fmt().time.format(new Date(iso));
 /** Bulgarian invoice numbers are printed as 10 digits. */
 export const invoiceNumber = (n: number) => String(n).padStart(10, '0');
 
+/** A YYYY-MM-DD date that has already passed in Sofia. */
+export const isPast = (date: string) => date < new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Sofia' });
+
 export const formatKm = (km: number | null) => (km === null ? '—' : `${fmt().number.format(km)} km`);
 
 /** Euros typed by a person (e.g. 45.5) → integer cents, as the API expects. */
@@ -33,10 +36,12 @@ export const STATUS_COLORS = {
   workOrder: { draft: 'gray', approved: 'blue', in_progress: 'orange', waiting: 'yellow', done: 'green', invoiced: 'teal', cancelled: 'red' },
   invoice: { issued: 'orange', paid: 'green', void: 'gray' },
   appointment: { booked: 'blue', done: 'green', cancelled: 'gray' },
+  partOrder: { needed: 'yellow', ordered: 'blue', received: 'green' },
 } satisfies {
   workOrder: Record<WorkOrderStatus, string>;
   invoice: Record<InvoiceStatus, string>;
   appointment: Record<AppointmentStatus, string>;
+  partOrder: Record<PartOrderStatus, string>;
 };
 
 /** Same rounding as the API's invoice math: half up, per line, in whole cents. */

@@ -8,6 +8,7 @@ import {
   IconLayoutKanban,
   IconLogout,
   IconPackage,
+  IconTruckDelivery,
   IconUserCog,
   IconUsers,
 } from '@tabler/icons-react';
@@ -17,11 +18,12 @@ import type { Role } from '../api/types';
 import { useAuth, useUser } from '../auth/AuthContext';
 import { LanguageSwitch, Wordmark } from './common';
 
-const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'customers' | 'parts' | 'invoices' | 'reports' | 'staff'; icon: typeof IconCar; roles?: Role[] }[] = [
+const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'customers' | 'partOrders' | 'parts' | 'invoices' | 'reports' | 'staff'; icon: typeof IconCar; roles?: Role[] }[] = [
   { to: '/', label: 'board', icon: IconLayoutKanban },
   { to: '/appointments', label: 'appointments', icon: IconCalendar },
   { to: '/vehicles', label: 'vehicles', icon: IconCar },
   { to: '/customers', label: 'customers', icon: IconUsers },
+  { to: '/part-orders', label: 'partOrders', icon: IconTruckDelivery, roles: ['owner', 'advisor'] },
   { to: '/parts', label: 'parts', icon: IconPackage },
   { to: '/invoices', label: 'invoices', icon: IconFileInvoice, roles: ['owner', 'advisor'] },
   { to: '/reports', label: 'reports', icon: IconChartBar, roles: ['owner', 'advisor'] },

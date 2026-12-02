@@ -12,7 +12,8 @@ import { formatMoney } from '../lib/format';
 interface MonthRow { month: string; invoices: number; netCents: number; vatCents: number; totalCents: number; runningTotalCents: number }
 interface MechanicRow { mechanicId: string; name: string; hours: number; laborNetCents: number; rank: number; sharePct: number }
 interface UtilisationRow { mechanicId: string; name: string; bookedHours: number; billedHours: number; utilisationPct: number | null }
-interface PartRow { partId: string; sku: string; name: string; qty: number; revenueCents: number; sharePct: number }
+/** partId is null for parts typed onto work orders, which are grouped by name and number. */
+interface PartRow { partId: string | null; sku: string | null; name: string; qty: number; revenueCents: number; sharePct: number }
 
 function useReport<T>(path: string, params: string, enabled: boolean) {
   return useQuery({
@@ -144,8 +145,8 @@ export function ReportsPage() {
                 </Table.Thead>
                 <Table.Tbody>
                   {parts.data?.items.map((p) => (
-                    <Table.Tr key={p.partId}>
-                      <Table.Td ff="monospace">{p.sku}</Table.Td>
+                    <Table.Tr key={p.partId ?? `${p.name}|${p.sku}`}>
+                      <Table.Td ff="monospace">{p.sku ?? '—'}</Table.Td>
                       <Table.Td>{p.name}</Table.Td>
                       <Table.Td ta="right">{p.qty}</Table.Td>
                       <Table.Td ta="right">{formatMoney(p.revenueCents)}</Table.Td>

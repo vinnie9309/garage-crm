@@ -29,6 +29,8 @@ export type JsonPrimitive = boolean | number | string | null;
 
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
+export type PartOrderStatus = "needed" | "ordered" | "received";
+
 export type PaymentMethod = "card" | "cash" | "transfer";
 
 export type StockMovementReason = "adjustment" | "purchase" | "return" | "work_order";
@@ -110,10 +112,15 @@ export interface LaborLines {
 
 export interface PartLines {
   created_at: Generated<Timestamp>;
+  expected_on: Timestamp | null;
   id: Generated<string>;
-  part_id: string;
+  name: string | null;
+  order_status: PartOrderStatus;
+  part_id: string | null;
   qty: number;
   shop_id: string;
+  sku: string | null;
+  supplier_id: string | null;
   unit_price_cents: number;
   updated_at: Generated<Timestamp>;
   vat_bp: number;
@@ -152,6 +159,19 @@ export interface RefreshTokens {
   shop_id: string;
   token_hash: string;
   user_id: string;
+}
+
+export interface ShopPartOrders {
+  created_at: Generated<Timestamp>;
+  expected_on: Timestamp | null;
+  id: Generated<string>;
+  name: string;
+  qty: number;
+  shop_id: string;
+  sku: string | null;
+  status: Generated<PartOrderStatus>;
+  supplier_id: string | null;
+  updated_at: Generated<Timestamp>;
 }
 
 export interface Shops {
@@ -242,6 +262,7 @@ export interface DB {
   parts: Parts;
   payments: Payments;
   refresh_tokens: RefreshTokens;
+  shop_part_orders: ShopPartOrders;
   shops: Shops;
   stock_movements: StockMovements;
   suppliers: Suppliers;

@@ -4,6 +4,7 @@ export type Role = 'owner' | 'advisor' | 'mechanic';
 export type WorkOrderStatus = 'draft' | 'approved' | 'in_progress' | 'waiting' | 'done' | 'invoiced' | 'cancelled';
 export type InvoiceStatus = 'issued' | 'paid' | 'void';
 export type AppointmentStatus = 'booked' | 'cancelled' | 'done';
+export type PartOrderStatus = 'needed' | 'ordered' | 'received';
 export type PaymentMethod = 'cash' | 'card' | 'transfer';
 
 export interface Page<T> {
@@ -98,15 +99,26 @@ export interface LaborLine {
   vatBp: number;
 }
 
+/** A catalogue part (partId set) or one typed in with its own name and price. */
 export interface PartLine {
   id: string;
-  partId: string;
-  sku: string;
+  partId: string | null;
+  sku: string | null;
   name: string;
   qty: number;
   unitPriceCents: number;
   vatBp: number;
+  orderStatus: PartOrderStatus;
+  supplierName: string | null;
+  /** YYYY-MM-DD */
+  expectedOn: string | null;
 }
+
+/** A part still to order or on its way: for a car (with its work order), or for the shop itself (both null). */
+export type PartOrder = Pick<PartLine, 'id' | 'partId' | 'sku' | 'name' | 'qty' | 'orderStatus' | 'supplierName' | 'expectedOn'> & {
+  workOrder: { id: string; number: number } | null;
+  vehicle: { plate: string | null; make: string; model: string | null } | null;
+};
 
 export interface WorkOrderDetail extends WorkOrder {
   vehicle: { id: string; plate: string | null; make: string; model: string | null; customerId: string };

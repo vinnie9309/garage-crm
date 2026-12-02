@@ -1,9 +1,9 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { type Selectable, sql } from 'kysely';
+import { type Selectable, sql, type Transaction } from 'kysely';
 import { z } from 'zod';
 import { decodeCursor, toPage } from '../../common/pagination';
 import { TenantDb } from '../../db/tenant-db';
-import type { WorkOrders } from '../../db/types';
+import type { DB, WorkOrders } from '../../db/types';
 import type { AuthUser } from '../auth/auth-user';
 import { laborNetCents, partNetCents, totals, vatCents } from '../invoices/invoice-math';
 import { StockService } from '../parts/stock.service';
@@ -79,14 +79,7 @@ export class WorkOrdersService {
         .orderBy('created_at')
         .orderBy('id')
         .execute(),
-      trx
-        .selectFrom('part_lines as pl')
-        .innerJoin('parts as p', 'p.id', 'pl.part_id')
-        .select(['pl.id', 'pl.part_id', 'p.sku', 'p.name', 'pl.qty', 'pl.unit_price_cents', 'pl.vat_bp'])
-        .where('pl.work_order_id', '=', id)
-        .orderBy('pl.created_at')
-        .orderBy('pl.id')
-        .execute(),
+      partLinesQuery(trx).where('pl.work_order_id', '=', id).orderBy('pl.created_at').orderBy('pl.id').execute(),
     ]);
     return {
       ...toDto(row),
@@ -95,15 +88,7 @@ export class WorkOrdersService {
       customer: { name: vehicle.customer_name, phone: vehicle.customer_phone },
       shop: { name: shop.name, vatNumber: shop.vat_number },
       laborLines: laborLines.map(toLaborLineDto),
-      partLines: partLines.map((l) => ({
-        id: l.id,
-        partId: l.part_id,
-        sku: l.sku,
-        name: l.name,
-        qty: l.qty,
-        unitPriceCents: l.unit_price_cents,
-        vatBp: l.vat_bp,
-      })),
+      partLines: partLines.map(toPartLineDto),
     };
   }
 
@@ -265,5 +250,34 @@ function toDto(row: WorkOrderRow) {
     version: row.version,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  };
+}
+
+/** Part lines with their name and number, whether typed in or from the catalogue, and their supplier. */
+export function partLinesQuery(trx: Transaction<DB>) {
+  return trx
+    .selectFrom('part_lines as pl')
+    .leftJoin('parts as p', 'p.id', 'pl.part_id')
+    .leftJoin('suppliers as s', 's.id', 'pl.supplier_id')
+    .select((eb) => [
+      'pl.id', 'pl.part_id', 'pl.qty', 'pl.unit_price_cents', 'pl.vat_bp', 'pl.order_status', 's.name as supplier_name',
+      eb.fn.coalesce('p.name', 'pl.name').$notNull().as('name'),
+      eb.fn.coalesce('p.sku', 'pl.sku').as('sku'),
+      sql<string | null>`pl.expected_on::text`.as('expected_on'),
+    ]);
+}
+
+export function toPartLineDto(l: Awaited<ReturnType<ReturnType<typeof partLinesQuery>['executeTakeFirstOrThrow']>>) {
+  return {
+    id: l.id,
+    partId: l.part_id,
+    sku: l.sku,
+    name: l.name,
+    qty: l.qty,
+    unitPriceCents: l.unit_price_cents,
+    vatBp: l.vat_bp,
+    orderStatus: l.order_status,
+    supplierName: l.supplier_name,
+    expectedOn: l.expected_on,
   };
 }

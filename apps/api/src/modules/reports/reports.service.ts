@@ -147,19 +147,20 @@ export class ReportsService {
   /** Best-selling parts by net revenue on invoices in the range, with each part's share of all part revenue. */
   async topParts({ from, to, limit }: TopPartsInput) {
     const { rows } = await sql<{
-      part_id: string; sku: string; name: string; qty: string; revenue: string; share_pct: string;
+      part_id: string | null; sku: string | null; name: string; qty: string; revenue: string; share_pct: string;
     }>`
-      SELECT p.id AS part_id, p.sku, p.name,
+      SELECT p.id AS part_id, coalesce(p.sku, pl.sku) AS sku, coalesce(p.name, pl.name) AS name,
              sum(pl.qty) AS qty,
              sum(pl.qty::bigint * pl.unit_price_cents) AS revenue,
              round(100 * sum(pl.qty::bigint * pl.unit_price_cents)
                        / nullif(sum(sum(pl.qty::bigint * pl.unit_price_cents)) OVER (), 0), 1) AS share_pct
       FROM invoices i
       JOIN part_lines pl ON pl.work_order_id = i.work_order_id
-      JOIN parts p ON p.id = pl.part_id
+      LEFT JOIN parts p ON p.id = pl.part_id
       WHERE i.status <> 'void' AND ${inRange('i.issued_at', from, to)}
-      GROUP BY p.id, p.sku, p.name
-      ORDER BY revenue DESC, p.sku
+      -- Typed-in parts count together when their name and number match.
+      GROUP BY p.id, coalesce(p.sku, pl.sku), coalesce(p.name, pl.name)
+      ORDER BY revenue DESC, sku, name
       LIMIT ${limit}
     `.execute(this.tenantDb.trx);
     return {

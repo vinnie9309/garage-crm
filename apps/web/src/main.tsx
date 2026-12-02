@@ -27,6 +27,7 @@ import { BoardPage } from './pages/BoardPage';
 import { CustomerPage } from './pages/CustomerPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { InvoicePage } from './pages/InvoicePage';
+import { PartOrdersPage } from './pages/PartOrdersPage';
 import { OfferPage } from './pages/OfferPage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { LoginPage } from './pages/LoginPage';
@@ -92,6 +93,7 @@ function App() {
               <Route path="vehicles/:id" element={<VehiclePage />} />
               <Route path="customers" element={<CustomersPage />} />
               <Route path="customers/:id" element={<CustomerPage />} />
+              <Route path="part-orders" element={<PartOrdersPage />} />
               <Route path="parts" element={<PartsPage />} />
               <Route path="invoices" element={<InvoicesPage />} />
               <Route path="invoices/:id" element={<InvoicePage />} />

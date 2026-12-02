@@ -20,7 +20,7 @@ const DAY = 24 * HOUR;
 export const TABLES = [
   'shops', 'users', 'customers', 'vehicles', 'suppliers', 'parts', 'work_orders',
   'labor_lines', 'part_lines', 'stock_movements', 'invoice_counters', 'invoices',
-  'payments', 'appointments',
+  'payments', 'appointments', 'shop_part_orders',
 ] as const;
 type SampleTable = (typeof TABLES)[number];
 export type Rows = { [T in SampleTable]: Insertable<DB[T]>[] };
@@ -86,6 +86,12 @@ const SURNAMES = ['Иванов', 'Георгиев', 'Димитров', 'Пе�
 const COMPANY_STEMS = ['Строй', 'Транс', 'Агро', 'Мега', 'Вега', 'Еко', 'Нова', 'Балкан', 'Витоша', 'Дунав'];
 const COMPANY_ENDS = ['комерс', 'логистик', 'трейд', 'инвест', 'билд', 'тех'];
 const COMPANY_FORMS = ['ООД', 'ЕООД', 'АД'];
+const SHOP_SUPPLIES: [name: string, qty: number][] = [
+  ['Моторно масло 5W-30, 20 л', 2],
+  ['Спирачна течност DOT 4, 1 л', 6],
+  ['Почистващ препарат за спирачки', 12],
+  ['Ръкавици нитрилни, кутия', 4],
+];
 const WAITING_REASONS = ['Чака части от доставчика', 'Чака отговор от клиента за допълнителния ремонт', 'Чака части'];
 const SUPPLIERS = ['Авточасти Север ООД', 'Ауто Партс Юг ЕООД', 'Резервни части Център ООД'];
 const NOTES = [
@@ -303,10 +309,17 @@ export function generateShop(rows: Rows, spec: ShopSpec, rnd: Random, now: numbe
       line.qty += qty;
       partQty.set(part.id, line);
     }
+    // Cars in repair are partly still waiting for their parts; a paused one always is.
+    const inRepair = status === 'approved' || status === 'in_progress' || status === 'waiting';
     for (const [partId, { qty, priceCents }] of partQty) {
+      const orderStatus = !inRepair ? 'received' : status === 'waiting' ? 'ordered' : rnd.weighted([['received', 3], ['ordered', 2], ['needed', 1]] as const);
+      const ordered = orderStatus === 'ordered';
       rows.part_lines.push({
         id: uuid(), shop_id: shopId, work_order_id: woId, part_id: partId,
-        qty, unit_price_cents: priceCents, vat_bp: VAT_BP,
+        qty, unit_price_cents: priceCents, vat_bp: VAT_BP, order_status: orderStatus,
+        supplier_id: ordered ? pick(supplierIds) : null,
+        // Some are already late.
+        expected_on: ordered ? new Date(now + int(-1, 4) * DAY).toISOString().slice(0, 10) : null,
       });
       addToTotals(qty * priceCents);
       if (completedAt) consumption.push({ at: Math.min(now, completedAt), partId, qty, workOrderId: woId, userId: mechanicId });
@@ -314,6 +327,14 @@ export function generateShop(rows: Rows, spec: ShopSpec, rnd: Random, now: numbe
 
     if (status === 'invoiced') toInvoice.push({ workOrderId: woId, completedAt: Math.min(now, completedAt!), subtotal, vat });
   });
+
+  // A couple of supplies the shop ordered for itself.
+  for (const [name, qty] of rnd.pickMany(SHOP_SUPPLIES, 2)) {
+    rows.shop_part_orders.push({
+      shop_id: shopId, name, qty, supplier_id: pick(supplierIds),
+      expected_on: new Date(now + int(0, 3) * DAY).toISOString().slice(0, 10),
+    });
+  }
 
   // Stock ledger: an opening purchase per part, then usage in time order,
   // with a restock just before any usage the shelf can't cover.
