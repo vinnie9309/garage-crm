@@ -9,6 +9,7 @@ import { HealthController } from './health.controller';
 import { AuthGuard, RolesGuard } from './modules/auth/auth.guards';
 import { AuthModule } from './modules/auth/auth.module';
 import { CustomersModule } from './modules/customers/customers.module';
+import { InvoicesModule } from './modules/invoices/invoices.module';
 import { PartsModule } from './modules/parts/parts.module';
 import { UsersModule } from './modules/users/users.module';
 import { VehiclesModule } from './modules/vehicles/vehicles.module';
@@ -28,6 +29,7 @@ import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
     VehiclesModule,
     PartsModule,
     WorkOrdersModule,
+    InvoicesModule,
   ],
   controllers: [HealthController],
   providers: [

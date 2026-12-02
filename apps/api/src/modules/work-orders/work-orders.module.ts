@@ -8,5 +8,6 @@ import { WorkOrdersService } from './work-orders.service';
   imports: [PartsModule],
   controllers: [WorkOrdersController],
   providers: [WorkOrdersService, WorkOrderLinesService],
+  exports: [WorkOrdersService],
 })
 export class WorkOrdersModule {}
