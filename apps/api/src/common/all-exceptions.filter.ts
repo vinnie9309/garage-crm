@@ -13,6 +13,7 @@ const UNIQUE_MESSAGES: Record<string, string> = {
   users_email_key: 'Email is already registered',
   vehicles_shop_id_plate_key: 'A vehicle with this plate already exists',
   vehicles_shop_id_vin_key: 'A vehicle with this VIN already exists',
+  parts_shop_id_sku_key: 'A part with this SKU already exists',
 };
 
 const EXCLUSION_MESSAGES: Record<string, string> = {
@@ -50,11 +51,15 @@ function toResponse(e: unknown): [number, ErrorBody] {
 
   const pg = e as { code?: string; constraint?: string; detail?: string } | null;
   switch (pg?.code) {
-    case '23505':
+    case '23505': {
+      // A known constraint name is safe to send: clients use it to say which field clashed, in their own language.
+      const known = pg.constraint && pg.constraint in UNIQUE_MESSAGES ? pg.constraint : undefined;
       return [409, {
         code: 'ALREADY_EXISTS',
-        message: (pg.constraint && UNIQUE_MESSAGES[pg.constraint]) ?? 'A record with these values already exists',
+        message: known ? UNIQUE_MESSAGES[known] : 'A record with these values already exists',
+        ...(known && { details: { constraint: known } }),
       }];
+    }
     case '23503':
       return pg.detail?.includes('is still referenced')
         ? [409, { code: 'IN_USE', message: 'This record is still used by other records' }]

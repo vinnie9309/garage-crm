@@ -1,90 +1,124 @@
-import { Badge, Button, Card, Group, Modal, ScrollArea, SimpleGrid, Stack, Text, Textarea, NumberInput, Title } from '@mantine/core';
+import { Badge, Button, Card, Modal, Stack, Table, Tabs, Text, Textarea, TextInput, NumberInput } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconPlus } from '@tabler/icons-react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { IconPlus, IconSearch } from '@tabler/icons-react';
+import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { api, query } from '../api/client';
 import type { Page, WorkOrder, WorkOrderListItem, WorkOrderStatus } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
-import { PageHeader, QueryState } from '../components/common';
+import { PageHeader, QueryState, StatusBadge } from '../components/common';
 import { VehiclePicker } from '../components/pickers';
 import { showError } from '../lib/errors';
-import { formatDate, WORK_ORDER_STATUS } from '../lib/format';
+import { formatDate, STATUS_COLORS } from '../lib/format';
 
-/** The open stages of a job, left to right. Invoiced and cancelled jobs leave the board. */
-const COLUMNS: WorkOrderStatus[] = ['draft', 'approved', 'in_progress', 'done'];
+/** The open stages of a job, in order. Invoiced and cancelled jobs leave this page. */
+const OPEN: WorkOrderStatus[] = ['draft', 'approved', 'in_progress', 'done'];
+const NOWRAP = { whiteSpace: 'nowrap' } as const;
 
 /**
- * The job board: every open work order, one column per status. Mechanics see
- * only the jobs they have labour lines on (the API filters that).
+ * Current jobs: every open work order in one table, with a tab per status.
+ * Each status is fetched separately (up to 100 each, far more than a shop has
+ * open at once), so every tab can show its count. Mechanics see only the jobs
+ * they have labour lines on (the API filters that).
  */
 export function BoardPage() {
+  const { t } = useTranslation();
   const { can } = useAuth();
+  const navigate = useNavigate();
   const [newOpen, newModal] = useDisclosure();
+  const [tab, setTab] = useState<'all' | WorkOrderStatus>('all');
+  const [search, setSearch] = useState('');
+
+  const results = useQueries({
+    queries: OPEN.map((status) => ({
+      queryKey: ['work-orders', { status }],
+      queryFn: () => api.get<Page<WorkOrderListItem>>(`/work-orders${query({ status, limit: 100 })}`),
+    })),
+  });
+  const pages = Object.fromEntries(OPEN.map((status, i) => [status, results[i].data])) as Record<WorkOrderStatus, Page<WorkOrderListItem> | undefined>;
+  const count = (status: WorkOrderStatus) => (pages[status] ? pages[status].items.length + (pages[status].nextCursor ? '+' : '') : '…');
+  const total = results.every((r) => r.data) ? results.reduce((sum, r) => sum + r.data!.items.length, 0) : '…';
+
+  const needle = search.trim().toLowerCase();
+  const rows = (tab === 'all' ? OPEN : [tab])
+    .flatMap((status) => pages[status]?.items ?? [])
+    .filter((wo) =>
+      !needle ||
+      [String(wo.number), wo.vehicle.plate, wo.vehicle.make, wo.vehicle.model, wo.complaint].some((s) => s.toLowerCase().includes(needle)),
+    )
+    .sort((a, b) => b.number - a.number); // newest first
 
   return (
     <>
-      <PageHeader title="Job board">
+      <PageHeader title={t('board.title')}>
         {can('owner', 'advisor') && (
           <Button leftSection={<IconPlus size={16} />} onClick={newModal.open}>
-            New work order
+            {t('board.newWorkOrder')}
           </Button>
         )}
       </PageHeader>
-      <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
-        {COLUMNS.map((status) => (
-          <Column key={status} status={status} />
-        ))}
-      </SimpleGrid>
+      <Tabs value={tab} onChange={(v) => setTab((v ?? 'all') as typeof tab)} mb="md">
+        <Tabs.List>
+          <Tabs.Tab value="all" rightSection={<Badge variant="light" color="gray">{total}</Badge>}>
+            {t('board.all')}
+          </Tabs.Tab>
+          {OPEN.map((status) => (
+            <Tabs.Tab key={status} value={status} rightSection={<Badge variant="light" color={STATUS_COLORS.workOrder[status]}>{count(status)}</Badge>}>
+              {t(`status.workOrder.${status}`)}
+            </Tabs.Tab>
+          ))}
+        </Tabs.List>
+      </Tabs>
+      <TextInput
+        leftSection={<IconSearch size={16} />}
+        placeholder={t('board.search')}
+        mb="md"
+        value={search}
+        onChange={(e) => setSearch(e.currentTarget.value)}
+      />
+      <QueryState isLoading={results.some((r) => r.isLoading)} error={results.find((r) => r.error)?.error}>
+        <Card withBorder p={0}>
+          <Table.ScrollContainer minWidth={720}>
+            <Table highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>№</Table.Th>
+                  <Table.Th style={NOWRAP}>{t('fields.plate')}</Table.Th>
+                  <Table.Th>{t('fields.vehicle')}</Table.Th>
+                  <Table.Th>{t('board.complaintCol')}</Table.Th>
+                  <Table.Th>{t('fields.status')}</Table.Th>
+                  <Table.Th>{t('board.opened')}</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {rows.map((wo) => (
+                  <Table.Tr key={wo.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/work-orders/${wo.id}`)}>
+                    <Table.Td fw={600}>{wo.number}</Table.Td>
+                    <Table.Td fw={500} style={NOWRAP}>{wo.vehicle.plate}</Table.Td>
+                    <Table.Td>{wo.vehicle.make} {wo.vehicle.model}</Table.Td>
+                    <Table.Td w="100%" maw={0}>{/* takes the leftover width; long complaints end in … */}
+                      <Text size="sm" truncate>{wo.complaint}</Text>
+                    </Table.Td>
+                    <Table.Td style={NOWRAP}>
+                      <StatusBadge kind="workOrder" status={wo.status} />
+                    </Table.Td>
+                    <Table.Td c="dimmed" style={NOWRAP}>{formatDate(wo.openedAt)}</Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+          {rows.length === 0 && (
+            <Text c="dimmed" ta="center" py="lg">
+              {t('board.empty')}
+            </Text>
+          )}
+        </Card>
+      </QueryState>
       <NewWorkOrderModal opened={newOpen} onClose={newModal.close} />
     </>
-  );
-}
-
-function Column({ status }: { status: WorkOrderStatus }) {
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['work-orders', { status }],
-    queryFn: () => api.get<Page<WorkOrderListItem>>(`/work-orders${query({ status, limit: 100 })}`),
-  });
-  const { label, color } = WORK_ORDER_STATUS[status];
-
-  return (
-    <Card withBorder bg="gray.0" p="sm">
-      <Group justify="space-between" mb="sm">
-        <Title order={5}>{label}</Title>
-        <Badge color={color} variant="light">
-          {data ? data.items.length + (data.nextCursor ? '+' : '') : '…'}
-        </Badge>
-      </Group>
-      <QueryState isLoading={isLoading} error={error}>
-        <ScrollArea.Autosize mah="calc(100vh - 200px)">
-          <Stack gap="xs">
-            {data?.items.map((wo) => (
-              <Card key={wo.id} component={Link} to={`/work-orders/${wo.id}`} withBorder p="sm" shadow="xs">
-                <Group justify="space-between" gap="xs">
-                  <Text fw={600}>#{wo.number}</Text>
-                  <Text size="xs" c="dimmed">
-                    {formatDate(wo.openedAt)}
-                  </Text>
-                </Group>
-                <Text size="sm" fw={500}>
-                  {wo.vehicle.plate} · {wo.vehicle.make} {wo.vehicle.model}
-                </Text>
-                <Text size="sm" c="dimmed" lineClamp={2}>
-                  {wo.complaint}
-                </Text>
-              </Card>
-            ))}
-            {data?.items.length === 0 && (
-              <Text size="sm" c="dimmed" ta="center" py="md">
-                Nothing here
-              </Text>
-            )}
-          </Stack>
-        </ScrollArea.Autosize>
-      </QueryState>
-    </Card>
   );
 }
 
@@ -94,6 +128,7 @@ export function NewWorkOrderModal({ opened, onClose, vehicleId: presetVehicleId 
   onClose: () => void;
   vehicleId?: string;
 }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [vehicleId, setVehicleId] = useState<string | null>(presetVehicleId ?? null);
@@ -116,7 +151,7 @@ export function NewWorkOrderModal({ opened, onClose, vehicleId: presetVehicleId 
   });
 
   return (
-    <Modal opened={opened} onClose={onClose} title="New work order">
+    <Modal opened={opened} onClose={onClose} title={t('board.newWorkOrder')}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -125,10 +160,10 @@ export function NewWorkOrderModal({ opened, onClose, vehicleId: presetVehicleId 
       >
         <Stack>
           {!presetVehicleId && <VehiclePicker value={vehicleId} onChange={setVehicleId} required />}
-          <Textarea label="Customer's complaint" placeholder="e.g. Squeaking from the front when braking" required autosize minRows={3} value={complaint} onChange={(e) => setComplaint(e.currentTarget.value)} />
-          <NumberInput label="Mileage (km)" min={0} thousandSeparator=" " value={mileage} onChange={setMileage} />
+          <Textarea label={t('board.complaint')} placeholder={t('board.complaintPlaceholder')} required autosize minRows={3} value={complaint} onChange={(e) => setComplaint(e.currentTarget.value)} />
+          <NumberInput label={t('fields.mileageKm')} min={0} thousandSeparator=" " value={mileage} onChange={setMileage} />
           <Button type="submit" loading={create.isPending} disabled={!vehicleId || !complaint.trim()}>
-            Open work order
+            {t('board.open')}
           </Button>
         </Stack>
       </form>

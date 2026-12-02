@@ -2,6 +2,7 @@ import { Select, type SelectProps } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { api, query } from '../api/client';
 import type { Page, Part, User, Vehicle } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
@@ -24,12 +25,13 @@ function useSearch<T>(path: string, q: string) {
 
 /** Pick a vehicle by plate, VIN, make or model. */
 export function VehiclePicker({ value, onChange, ...props }: PickerProps) {
+  const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const { data } = useSearch<Vehicle>('/vehicles', search);
   return (
     <Select
-      label="Vehicle"
-      placeholder="Type a plate, VIN or model"
+      label={t('fields.vehicle')}
+      placeholder={t('vehicle.pickerPlaceholder')}
       searchable
       clearable
       filter={({ options }) => options} // the API already filtered
@@ -38,7 +40,7 @@ export function VehiclePicker({ value, onChange, ...props }: PickerProps) {
       onChange={onChange}
       searchValue={search}
       onSearchChange={setSearch}
-      nothingFoundMessage="No matching vehicle"
+      nothingFoundMessage={t('vehicle.pickerNone')}
       {...props}
     />
   );
@@ -46,24 +48,25 @@ export function VehiclePicker({ value, onChange, ...props }: PickerProps) {
 
 /** Pick a part by SKU or name; shows stock and price. */
 export function PartPicker({ value, onChange, ...props }: PickerProps) {
+  const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const { data } = useSearch<Part>('/parts', search);
   return (
     <Select
-      label="Part"
-      placeholder="Type a SKU or name"
+      label={t('workOrder.part')}
+      placeholder={t('part.pickerPlaceholder')}
       searchable
       clearable
       filter={({ options }) => options}
       data={(data?.items ?? []).map((p) => ({
         value: p.id,
-        label: `${p.sku} · ${p.name} (${p.qtyOnHand} in stock, ${formatMoney(p.priceCents)})`,
+        label: t('part.pickerLabel', { sku: p.sku, name: p.name, qty: p.qtyOnHand, price: formatMoney(p.priceCents) }),
       }))}
       value={value}
       onChange={onChange}
       searchValue={search}
       onSearchChange={setSearch}
-      nothingFoundMessage="No matching part"
+      nothingFoundMessage={t('part.pickerNone')}
       {...props}
     />
   );
@@ -88,11 +91,12 @@ export function useStaff() {
 }
 
 export function MechanicPicker({ value, onChange, ...props }: PickerProps) {
+  const { t } = useTranslation();
   const { mechanics } = useStaff();
   return (
     <Select
-      label="Mechanic"
-      placeholder="Choose a mechanic"
+      label={t('fields.mechanic')}
+      placeholder={t('mechanic.placeholder')}
       data={mechanics.map((m) => ({ value: m.id, label: m.fullName }))}
       value={value}
       onChange={onChange}

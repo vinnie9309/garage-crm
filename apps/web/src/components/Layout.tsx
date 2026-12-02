@@ -10,24 +10,25 @@ import {
   IconPackage,
   IconUsers,
 } from '@tabler/icons-react';
+import { useTranslation } from 'react-i18next';
 import { NavLink as RouterLink, Outlet, useLocation } from 'react-router';
 import type { Role } from '../api/types';
 import { useAuth, useUser } from '../auth/AuthContext';
+import { LanguageSwitch } from './common';
 
-const NAV: { to: string; label: string; icon: typeof IconCar; roles?: Role[] }[] = [
-  { to: '/', label: 'Job board', icon: IconLayoutKanban },
-  { to: '/appointments', label: 'Appointments', icon: IconCalendar },
-  { to: '/vehicles', label: 'Vehicles', icon: IconCar },
-  { to: '/customers', label: 'Customers', icon: IconUsers },
-  { to: '/parts', label: 'Parts', icon: IconPackage },
-  { to: '/invoices', label: 'Invoices', icon: IconFileInvoice, roles: ['owner', 'advisor'] },
-  { to: '/reports', label: 'Reports', icon: IconChartBar, roles: ['owner', 'advisor'] },
+const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'customers' | 'parts' | 'invoices' | 'reports'; icon: typeof IconCar; roles?: Role[] }[] = [
+  { to: '/', label: 'board', icon: IconLayoutKanban },
+  { to: '/appointments', label: 'appointments', icon: IconCalendar },
+  { to: '/vehicles', label: 'vehicles', icon: IconCar },
+  { to: '/customers', label: 'customers', icon: IconUsers },
+  { to: '/parts', label: 'parts', icon: IconPackage },
+  { to: '/invoices', label: 'invoices', icon: IconFileInvoice, roles: ['owner', 'advisor'] },
+  { to: '/reports', label: 'reports', icon: IconChartBar, roles: ['owner', 'advisor'] },
 ];
-
-const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', advisor: 'Service advisor', mechanic: 'Mechanic' };
 
 /** The frame around every logged-in page: header, side navigation, and the page itself. */
 export function Layout() {
+  const { t } = useTranslation();
   const [opened, { toggle, close }] = useDisclosure();
   const { logout, can } = useAuth();
   const user = useUser();
@@ -39,14 +40,15 @@ export function Layout() {
         <Group h="100%" px="md" justify="space-between">
           <Group gap="sm">
             <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
-            <Title order={4}>Garage CRM</Title>
+            <Title order={4}>{t('app.name')}</Title>
           </Group>
           <Group gap="sm">
+            <LanguageSwitch />
             <Text size="sm" visibleFrom="xs">
-              {user.fullName} · <Text span c="dimmed">{ROLE_LABEL[user.role]}</Text>
+              {user.fullName} · <Text span c="dimmed">{t(`roles.${user.role}`)}</Text>
             </Text>
             <Button variant="subtle" size="xs" leftSection={<IconLogout size={16} />} onClick={logout}>
-              Log out
+              {t('nav.logout')}
             </Button>
           </Group>
         </Group>
@@ -58,7 +60,7 @@ export function Layout() {
             key={item.to}
             component={RouterLink}
             to={item.to}
-            label={item.label}
+            label={t(`nav.${item.label}`)}
             leftSection={<item.icon size={18} />}
             active={item.to === '/' ? pathname === '/' || pathname.startsWith('/work-orders') : pathname.startsWith(item.to)}
             onClick={close}

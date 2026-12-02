@@ -2,6 +2,7 @@ import { Button, Card, Table, Text, TextInput } from '@mantine/core';
 import { useDebouncedValue, useDisclosure } from '@mantine/hooks';
 import { IconPlus, IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import type { Customer } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
@@ -10,6 +11,7 @@ import { CustomerFormModal } from '../components/forms';
 import { useList } from '../lib/useList';
 
 export function CustomersPage() {
+  const { t } = useTranslation();
   const { can } = useAuth();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
@@ -19,16 +21,16 @@ export function CustomersPage() {
 
   return (
     <>
-      <PageHeader title="Customers">
+      <PageHeader title={t('customer.title')}>
         {can('owner', 'advisor') && (
           <Button leftSection={<IconPlus size={16} />} onClick={newModal.open}>
-            New customer
+            {t('customer.new')}
           </Button>
         )}
       </PageHeader>
       <TextInput
         leftSection={<IconSearch size={16} />}
-        placeholder="Search by name, phone, email or VAT number"
+        placeholder={t('customer.search')}
         mb="md"
         value={search}
         onChange={(e) => setSearch(e.currentTarget.value)}
@@ -38,10 +40,10 @@ export function CustomersPage() {
           <Table highlightOnHover>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Name</Table.Th>
-                <Table.Th>Phone</Table.Th>
-                <Table.Th>Email</Table.Th>
-                <Table.Th>Type</Table.Th>
+                <Table.Th>{t('fields.name')}</Table.Th>
+                <Table.Th>{t('fields.phone')}</Table.Th>
+                <Table.Th>{t('fields.email')}</Table.Th>
+                <Table.Th>{t('fields.type')}</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -50,14 +52,14 @@ export function CustomersPage() {
                   <Table.Td fw={500}>{c.name}</Table.Td>
                   <Table.Td>{c.phone ?? '—'}</Table.Td>
                   <Table.Td>{c.email ?? '—'}</Table.Td>
-                  <Table.Td>{c.type === 'company' ? 'Company' : 'Person'}</Table.Td>
+                  <Table.Td>{t(`customer.${c.type}`)}</Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>
           </Table>
           {list.items.length === 0 && (
             <Text c="dimmed" ta="center" py="lg">
-              No customers found
+              {t('customer.none')}
             </Text>
           )}
         </Card>

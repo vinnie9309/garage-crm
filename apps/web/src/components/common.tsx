@@ -1,6 +1,10 @@
-import { Alert, Badge, Button, Center, Group, Loader, Title } from '@mantine/core';
+import { Alert, Badge, Button, Center, Group, Loader, SegmentedControl, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/client';
+import type { AppointmentStatus, InvoiceStatus, WorkOrderStatus } from '../api/types';
+import { LANGUAGES } from '../i18n';
+import { STATUS_COLORS } from '../lib/format';
 
 /** Page title with optional buttons on the right. */
 export function PageHeader({ title, children }: { title: ReactNode; children?: ReactNode }) {
@@ -14,6 +18,7 @@ export function PageHeader({ title, children }: { title: ReactNode; children?: R
 
 /** Loading spinner, error message, or the content, for one query. */
 export function QueryState({ isLoading, error, children }: { isLoading: boolean; error: unknown; children: ReactNode }) {
+  const { t } = useTranslation();
   if (isLoading) {
     return (
       <Center py="xl">
@@ -24,19 +29,25 @@ export function QueryState({ isLoading, error, children }: { isLoading: boolean;
   if (error) {
     const notFound = error instanceof ApiError && error.status === 404;
     return (
-      <Alert color="red" title={notFound ? 'Not found' : 'Could not load'}>
-        {notFound ? 'This record does not exist, or you do not have access to it.' : (error as Error).message}
+      <Alert color="red" title={notFound ? t('common.notFound') : t('common.couldNotLoad')}>
+        {notFound ? t('common.notFoundText') : (error as Error).message}
       </Alert>
     );
   }
   return <>{children}</>;
 }
 
-export function StatusBadge({ status, map }: { status: string; map: Record<string, { label: string; color: string }> }) {
-  const s = map[status] ?? { label: status, color: 'gray' };
+type StatusBadgeProps =
+  | { kind: 'workOrder'; status: WorkOrderStatus }
+  | { kind: 'invoice'; status: InvoiceStatus }
+  | { kind: 'appointment'; status: AppointmentStatus };
+
+export function StatusBadge({ kind, status }: StatusBadgeProps) {
+  const { t } = useTranslation();
+  const colors: Record<string, string> = STATUS_COLORS[kind];
   return (
-    <Badge color={s.color} variant="light">
-      {s.label}
+    <Badge color={colors[status] ?? 'gray'} variant="light" miw="max-content">
+      {t(`status.${kind}.${status}` as `status.workOrder.${WorkOrderStatus}`)}
     </Badge>
   );
 }
@@ -47,12 +58,27 @@ export function LoadMore({ hasNextPage, isFetchingNextPage, fetchNextPage }: {
   isFetchingNextPage: boolean;
   fetchNextPage: () => unknown;
 }) {
+  const { t } = useTranslation();
   if (!hasNextPage) return null;
   return (
     <Center mt="md">
       <Button variant="default" loading={isFetchingNextPage} onClick={() => fetchNextPage()}>
-        Load more
+        {t('common.loadMore')}
       </Button>
     </Center>
+  );
+}
+
+/** BG / EN toggle. The choice is remembered in this browser. */
+export function LanguageSwitch() {
+  const { t, i18n } = useTranslation();
+  return (
+    <SegmentedControl
+      size="xs"
+      aria-label={t('common.language')}
+      data={[...LANGUAGES]}
+      value={i18n.language}
+      onChange={(lng) => i18n.changeLanguage(lng)}
+    />
   );
 }

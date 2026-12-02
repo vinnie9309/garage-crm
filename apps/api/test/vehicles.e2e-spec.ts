@@ -51,6 +51,7 @@ describe('vehicles', () => {
     await create(shopA, { customerId: customerA, plate: 'PB1111AA', make: 'Opel', model: 'Astra' }).expect(201);
     const dup = await create(shopA, { customerId: customerA, plate: 'РВ 1111 АА', make: 'Opel', model: 'Corsa' }).expect(409);
     expect(dup.body.code).toBe('ALREADY_EXISTS');
+    expect(dup.body.details).toEqual({ constraint: 'vehicles_shop_id_plate_key' });
 
     // The same plate in another shop is fine: uniqueness is per shop.
     await create(shopB, { customerId: await newCustomer(shopB, 'Owner B'), plate: 'PB1111AA', make: 'Opel', model: 'Astra' }).expect(201);

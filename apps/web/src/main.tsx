@@ -3,12 +3,15 @@ import '@mantine/dates/styles.css';
 import '@mantine/notifications/styles.css';
 import '@mantine/charts/styles.css';
 import './print.css';
+import './i18n';
 
 import { Center, createTheme, Loader, MantineProvider } from '@mantine/core';
+import { DatesProvider } from '@mantine/dates';
 import { Notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { useTranslation } from 'react-i18next';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router';
 import { ApiError } from './api/client';
 import { AuthProvider, useAuth } from './auth/AuthContext';
@@ -51,33 +54,46 @@ function RequireAuth() {
   return user ? <Outlet /> : <Navigate to="/login" replace />;
 }
 
+/**
+ * Re-renders every page when the language changes (keyed by language), so
+ * money and dates that are formatted outside `t()` switch too. Cached data stays.
+ */
+function App() {
+  const { i18n } = useTranslation();
+  return (
+    <DatesProvider settings={{ locale: i18n.language, firstDayOfWeek: 1 }}>
+      <BrowserRouter>
+        <Routes key={i18n.language}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route element={<RequireAuth />}>
+            <Route element={<Layout />}>
+              <Route index element={<BoardPage />} />
+              <Route path="work-orders/:id" element={<WorkOrderPage />} />
+              <Route path="appointments" element={<AppointmentsPage />} />
+              <Route path="vehicles" element={<VehiclesPage />} />
+              <Route path="vehicles/:id" element={<VehiclePage />} />
+              <Route path="customers" element={<CustomersPage />} />
+              <Route path="customers/:id" element={<CustomerPage />} />
+              <Route path="parts" element={<PartsPage />} />
+              <Route path="invoices" element={<InvoicesPage />} />
+              <Route path="invoices/:id" element={<InvoicePage />} />
+              <Route path="reports" element={<ReportsPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </DatesProvider>
+  );
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MantineProvider theme={theme}>
       <Notifications position="top-right" />
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <BrowserRouter>
-            <Routes>
-              <Route path="/login" element={<LoginPage />} />
-              <Route element={<RequireAuth />}>
-                <Route element={<Layout />}>
-                  <Route index element={<BoardPage />} />
-                  <Route path="work-orders/:id" element={<WorkOrderPage />} />
-                  <Route path="appointments" element={<AppointmentsPage />} />
-                  <Route path="vehicles" element={<VehiclesPage />} />
-                  <Route path="vehicles/:id" element={<VehiclePage />} />
-                  <Route path="customers" element={<CustomersPage />} />
-                  <Route path="customers/:id" element={<CustomerPage />} />
-                  <Route path="parts" element={<PartsPage />} />
-                  <Route path="invoices" element={<InvoicesPage />} />
-                  <Route path="invoices/:id" element={<InvoicePage />} />
-                  <Route path="reports" element={<ReportsPage />} />
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Route>
-              </Route>
-            </Routes>
-          </BrowserRouter>
+          <App />
         </AuthProvider>
       </QueryClientProvider>
     </MantineProvider>
