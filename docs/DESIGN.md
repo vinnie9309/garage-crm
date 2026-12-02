@@ -1,0 +1,282 @@
+# Garage CRM — Design
+
+A CRM/ERP for independent car repair shops: customers, vehicles, work orders, parts inventory, invoicing and appointments. Several shops share one deployment, and each shop sees only its own data.
+
+**Goal of the project:** a production-quality Node.js + PostgreSQL backend that shows relational modelling, transactions, concurrency control and testing. The frontend is kept thin.
+
+---
+
+## 1. Stack
+
+| Concern | Choice | Why |
+|---|---|---|
+| Runtime | Node 22 LTS, TypeScript (strict) | |
+| Framework | NestJS | Modules, DI and guards; common in job postings |
+| DB | PostgreSQL 17 | Constraints, RLS, exclusion constraints, window functions |
+| DB access | Kysely + `kysely-codegen` | Type-safe SQL; queries stay readable as SQL |
+| Migrations | Kysely `Migrator` (migrations in TS with raw `sql` where needed) | |
+| Validation | Zod (`nestjs-zod`) → OpenAPI/Swagger | One schema covers validation and docs |
+| Auth | JWT access token (15 min) + rotating refresh token (hashed in DB), argon2 passwords | |
+| Tests | Vitest + Testcontainers (real Postgres) | |
+| Infra | Docker Compose (api + postgres), GitHub Actions CI, deploy to Railway/Fly.io | |
+| Frontend (later) | React + Vite + TanStack Query | |
+
+---
+
+## 2. Domain model
+
+```mermaid
+erDiagram
+    SHOP ||--o{ USER : employs
+    SHOP ||--o{ CUSTOMER : has
+    CUSTOMER ||--o{ VEHICLE : owns
+    VEHICLE ||--o{ WORK_ORDER : "serviced in"
+    WORK_ORDER ||--o{ LABOR_LINE : contains
+    WORK_ORDER ||--o{ PART_LINE : contains
+    USER ||--o{ LABOR_LINE : performs
+    PART ||--o{ PART_LINE : "used in"
+    PART ||--o{ STOCK_MOVEMENT : "tracked by"
+    SUPPLIER ||--o{ PART : supplies
+    WORK_ORDER ||--o| INVOICE : "billed by"
+    INVOICE ||--o{ PAYMENT : "paid by"
+    VEHICLE ||--o{ APPOINTMENT : "booked for"
+    USER ||--o{ APPOINTMENT : "assigned to"
+    WORK_ORDER ||--o| INSPECTION : "checked in"
+    INSPECTION ||--o{ INSPECTION_ITEM : contains
+    INSPECTION_TEMPLATE ||--o{ INSPECTION : "based on"
+```
+
+### Conventions
+- Primary keys are `uuid` (`gen_random_uuid()`). Every tenant table has `shop_id uuid NOT NULL`, including line and payment tables, so RLS policies never need a join.
+- **Same-shop references are enforced by the database:** parent tables have `UNIQUE (shop_id, id)` and children use composite foreign keys such as `FOREIGN KEY (shop_id, customer_id) REFERENCES customers (shop_id, id)`. A vehicle can't point at another shop's customer even if the app has a bug.
+- **Money is `integer` in cents** (max ~€21M per value, far above any garage invoice; `int4` comes back from `pg` as a JS number, while `bigint` comes back as a string). VAT rates are integer basis points (`2000` = 20%). No floats anywhere.
+- Every table has `created_at` and `updated_at timestamptz`.
+- Enums are Postgres `enum` types.
+
+### Tables (key columns and constraints only)
+
+**shops** `id, name, vat_number, default_vat_bp, default_labor_rate_cents`
+
+**users** `id, shop_id, email, password_hash, full_name, role (owner|advisor|mechanic), active`
+- `UNIQUE (email)`
+
+**refresh_tokens** `id, user_id, token_hash, expires_at, revoked_at`
+
+**customers** `id, shop_id, type (person|company), name, phone, email, vat_number, notes`
+- GIN `pg_trgm` index on `name` and `phone` for fuzzy search
+
+**vehicles** `id, shop_id, customer_id, vin, plate, make, model, year, engine, mileage_km`
+- `UNIQUE (shop_id, vin)`, `UNIQUE (shop_id, plate)`
+- `vin` is optional, but when present it must match `^[A-HJ-NPR-Z0-9]{17}$` (17 characters, never I/O/Q)
+- trigram index on `plate`
+
+**work_orders** `id, shop_id, number, vehicle_id, status, complaint, diagnosis, mileage_in_km, advisor_id, opened_at, completed_at, version`
+- `status`: `draft → approved → in_progress → done → invoiced`. `cancelled` is reachable from `draft` and `approved`.
+- `UNIQUE (shop_id, number)`
+- `CHECK ((status IN ('done','invoiced')) = (completed_at IS NOT NULL))`
+
+**labor_lines** `id, shop_id, work_order_id, mechanic_id, description, hours_x100, rate_cents, vat_bp`
+- `CHECK (hours_x100 > 0)`
+
+**part_lines** `id, shop_id, work_order_id, part_id, qty, unit_price_cents, vat_bp`
+- `CHECK (qty > 0)`, `UNIQUE (work_order_id, part_id)` (adding the same part again raises the qty). The price is copied from the part when the line is added, so later price changes don't rewrite old orders.
+
+**suppliers** `id, shop_id, name, contact`
+
+**parts** `id, shop_id, sku, name, supplier_id, cost_cents, price_cents, qty_on_hand, reorder_level`
+- `UNIQUE (shop_id, sku)`, **`CHECK (qty_on_hand >= 0)`**
+
+**stock_movements** (append-only ledger) `id, shop_id, part_id, qty_delta, reason (purchase|work_order|adjustment|return), work_order_id NULL, user_id, created_at`
+- Invariant: `parts.qty_on_hand = SUM(qty_delta)` for that part. A test checks this.
+- A trigger rejects `UPDATE` and `DELETE`; corrections are new `adjustment` rows.
+
+**invoices** `id, shop_id, work_order_id, number, issued_at, subtotal_cents, vat_cents, total_cents, status (issued|paid|void)`
+- `UNIQUE (shop_id, number)`. Numbers are sequential with **no gaps** (EU legal requirement), so a Postgres `SEQUENCE` won't do. See §4. Numbering runs continuously and doesn't reset each year (Bulgarian invoices use one continuous 10-digit sequence).
+- Partial unique index `ON invoices (work_order_id) WHERE status <> 'void'`: one live invoice per work order, and a voided one can be reissued.
+- `CHECK (total_cents = subtotal_cents + vat_cents)`
+
+**invoice_counters** `shop_id PK, last_number`
+
+**payments** `id, shop_id, invoice_id, amount_cents, method (cash|card|transfer), paid_at`
+- `CHECK (amount_cents > 0)`
+
+**appointments** `id, shop_id, vehicle_id, mechanic_id, starts_at, ends_at, status (booked|cancelled|done), note`
+- **Exclusion constraint against double-booking a mechanic:**
+  ```sql
+  EXCLUDE USING gist (
+    mechanic_id WITH =,
+    tstzrange(starts_at, ends_at) WITH &&
+  ) WHERE (status <> 'cancelled')
+  ```
+  (needs `btree_gist`)
+
+**Vehicle inspections (optional, Phase 6):** a checklist without photos.
+
+**inspection_templates** `id, shop_id, name, items text[]`
+- The `items` array is the ordered checklist, e.g. `{'Front brake pads','Tyre tread FL','Coolant level',...}`. A seed creates one default template per shop.
+
+**inspections** `id, shop_id, work_order_id UNIQUE, template_id, mechanic_id, completed_at`
+- One inspection per work order. When it is created, the template's items are **copied** into `inspection_items`, so editing a template later doesn't change past inspections (the same idea as copying prices into `part_lines`).
+
+**inspection_items** `id, inspection_id, position, label, status (not_checked|ok|soon|urgent), note, labor_line_id NULL`
+- `UNIQUE (inspection_id, position)`
+- `labor_line_id` is set when a `soon`/`urgent` item is turned into a work-order line, which stops it from being converted twice.
+
+**audit_log** `id, shop_id, user_id, table_name, row_id, action, diff jsonb, created_at`. A generic trigger fills it, reading the user from `current_setting('app.user_id')`.
+
+---
+
+## 3. Multi-tenancy (row-level security)
+
+- Every tenant table: `ALTER TABLE … ENABLE ROW LEVEL SECURITY; ALTER TABLE … FORCE ROW LEVEL SECURITY;`
+- Policy: `USING (shop_id = current_setting('app.shop_id')::uuid)`
+- The app connects as a role that is **not** the table owner and has no `BYPASSRLS`. Migrations run as the owner role.
+- Each request runs in a transaction that starts with
+  `SELECT set_config('app.shop_id', $1, true), set_config('app.user_id', $2, true);`
+  This is done in a NestJS interceptor or request-scoped provider that hands services a `Transaction<DB>`.
+- Isolation is then enforced by the database: a missing `WHERE shop_id = …` in app code cannot leak another shop's data. An integration test checks this.
+
+---
+
+## 4. Key transactional flows
+
+These are where most of the DB work lives.
+
+### 4.1 Complete a work order (consume stock)
+```
+BEGIN;
+  UPDATE work_orders SET status='done', completed_at=now(), version=version+1
+    WHERE id=$1 AND status='in_progress' AND version=$2  -- optimistic lock; 0 rows → 409
+  SELECT id, qty_on_hand FROM parts WHERE id = ANY($partIds)
+    ORDER BY id FOR UPDATE;          -- fixed lock order prevents deadlocks
+  UPDATE parts SET qty_on_hand = qty_on_hand - $qty WHERE id = $partId;  -- CHECK >= 0 rejects overdraw
+  INSERT INTO stock_movements (...) VALUES (..., -$qty, 'work_order', ...);
+COMMIT;
+```
+If any part is short, the whole thing rolls back and the API returns `409 INSUFFICIENT_STOCK` with the missing parts listed.
+
+### 4.2 Issue an invoice (gap-free numbering)
+```
+BEGIN;
+  SELECT ... FROM work_orders WHERE id=$1 AND status='done' FOR UPDATE;
+  INSERT INTO invoice_counters (shop_id, last_number) VALUES ($shop, 1)
+    ON CONFLICT (shop_id) DO UPDATE
+      SET last_number = invoice_counters.last_number + 1
+    RETURNING last_number;              -- row lock serialises concurrent invoices
+  -- totals computed in SQL from labor_lines + part_lines, VAT per line, rounded per line
+  INSERT INTO invoices (...);
+  UPDATE work_orders SET status='invoiced' WHERE id=$1;
+COMMIT;
+```
+
+### 4.3 Record a payment
+Inserts the payment. Then, in the same transaction, if `SUM(payments) >= total` the invoice is set to `paid`. Overpayment is rejected.
+
+### 4.4 Receive stock from a supplier
+`UPDATE parts SET qty_on_hand = qty_on_hand + $n` plus a `purchase` movement, in one transaction.
+
+---
+
+## 5. API (REST, `/api/v1`)
+
+| Resource | Endpoints |
+|---|---|
+| Auth | `POST /auth/register-shop`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` |
+| Users | `GET/POST /users`, `PATCH /users/:id` (owner only) |
+| Customers | `GET /customers?q=&page=`, `POST`, `GET/PATCH/DELETE /customers/:id` |
+| Vehicles | `GET /vehicles?q=` (plate/VIN fuzzy), `POST`, `GET /vehicles/:id`, `GET /vehicles/:id/history` |
+| Work orders | `GET /work-orders?status=&mechanic=`, `POST`, `GET/PATCH /work-orders/:id`, `POST /work-orders/:id/transition` `{to, version}` |
+| WO lines | `POST/PATCH/DELETE /work-orders/:id/labor-lines[/:lineId]`, same for `part-lines` |
+| Parts | `GET /parts?q=&lowStock=true`, `POST`, `PATCH /parts/:id`, `POST /parts/:id/receive`, `POST /parts/:id/adjust`, `GET /parts/:id/movements` |
+| Invoices | `POST /work-orders/:id/invoice`, `GET /invoices`, `GET /invoices/:id`, `POST /invoices/:id/payments`, `POST /invoices/:id/void` |
+| Appointments | `GET /appointments?from=&to=&mechanic=`, `POST`, `PATCH /appointments/:id` |
+| Inspections (optional) | `GET/POST /inspection-templates`, `PATCH /inspection-templates/:id`, `POST /work-orders/:id/inspection` `{templateId}`, `GET /work-orders/:id/inspection`, `PATCH /inspections/:id/items/:itemId` `{status, note}`, `POST /inspections/:id/items/:itemId/convert` (creates a labor line; 409 if already converted), `POST /inspections/:id/complete`, `GET /vehicles/:id/inspections` |
+| Reports | `GET /reports/revenue?groupBy=month\|mechanic`, `GET /reports/mechanic-utilisation`, `GET /reports/top-parts` |
+
+- Lists use cursor pagination (`?cursor=&limit=`).
+- Errors use one shape: `{ code, message, details }`. Postgres errors are mapped to HTTP codes: `23505` unique → 409, `23514` check → 422, `23P01` exclusion → 409 `SLOT_TAKEN`.
+- Roles: a **mechanic** sees and edits only work orders they are assigned to and cannot see invoices. An **advisor** can do everything except user management. An **owner** can do everything.
+
+### Report example (shows window functions)
+```sql
+SELECT date_trunc('month', i.issued_at) AS month,
+       u.full_name AS mechanic,
+       SUM(ll.hours_x100 * ll.rate_cents / 100) AS labor_revenue_cents,
+       RANK() OVER (PARTITION BY date_trunc('month', i.issued_at)
+                    ORDER BY SUM(ll.hours_x100 * ll.rate_cents / 100) DESC) AS rank_in_month
+FROM invoices i
+JOIN labor_lines ll ON ll.work_order_id = i.work_order_id
+JOIN users u ON u.id = ll.mechanic_id
+WHERE i.status <> 'void'
+GROUP BY 1, 2;
+```
+
+---
+
+## 6. Project structure
+
+```
+garage-crm/
+├─ docker-compose.yml          # postgres:17 + api
+├─ apps/api/
+│  ├─ src/
+│  │  ├─ main.ts
+│  │  ├─ db/                   # kysely instance, generated types, tenant-tx provider
+│  │  ├─ migrations/           # 0001_init.ts, 0002_rls.ts, ...
+│  │  ├─ common/               # error filter, zod pipe, auth guards, roles decorator
+│  │  └─ modules/
+│  │     ├─ auth/  users/  customers/  vehicles/
+│  │     ├─ work-orders/       # controller, service, state-machine.ts
+│  │     ├─ inventory/  invoices/  appointments/  reports/
+│     ├─ inspections/          # optional (Phase 6)
+│  ├─ test/                    # integration tests (Testcontainers)
+│  └─ seed.ts                  # faker: 2 shops, 200 customers, 300 vehicles, 1k work orders
+├─ apps/web/                   # later
+└─ .github/workflows/ci.yml    # lint, typecheck, migrate, test
+```
+
+---
+
+## 7. Testing strategy
+
+- **Unit:** the work order state machine and the invoice totals and VAT rounding.
+- **Integration (real Postgres via Testcontainers):** every endpoint for the happy path plus authorisation failures.
+- **Tests that matter most (they show the DB work):**
+  1. **Stock race:** two requests at once each try to consume the last unit of a part. Exactly one succeeds and stock never goes negative.
+  2. **Invoice numbering:** 20 concurrent invoice requests produce numbers 1..20 with no gaps or duplicates.
+  3. **Double-booking:** overlapping appointments for the same mechanic return 409.
+  4. **Tenant isolation:** shop A's token cannot read or modify shop B's records, even by ID.
+  5. **Ledger invariant:** after a random sequence of operations, `qty_on_hand = SUM(stock_movements.qty_delta)`.
+
+---
+
+## 8. Phases
+
+| # | Deliverable | Done when |
+|---|---|---|
+| 1 | Nest skeleton, Docker Compose, Kysely, migrations for all tables, seed script | `docker compose up && npm run migrate && npm run seed` gives a populated DB |
+| 2 | Auth, users and roles, tenant transaction + RLS, customers and vehicles with search | Integration tests pass, including tenant isolation |
+| 3 | Work orders, lines and state machine; inventory and stock ledger | Stock race test and ledger invariant test pass |
+| 4 | Invoices, payments, gap-free numbering | Concurrent numbering test passes |
+| 5 | Appointments with exclusion constraint; reports | Double-booking test passes; reports return correct seeded totals |
+| 6 | (optional) Vehicle inspections: templates, checklist per work order, convert `soon`/`urgent` items into labor lines | Converting an item creates exactly one labor line (a second attempt returns 409); editing a template doesn't change past inspections |
+| 7 | CI pipeline, Swagger docs, deployment, README with diagram | Green CI badge and a public demo URL with demo login |
+| 8 | (optional) React frontend: job board (kanban by status), vehicle lookup, invoice PDF | |
+
+---
+
+## 9. Later and out of scope
+
+**Later (once the core works):**
+- **Inspection photos + customer approval link.** Photos are uploaded per inspection item and stored in S3/MinIO, with uploads checked for size and file type and served through signed URLs. The customer gets a public link with an unguessable, expiring token (no login, rate limited) where they approve or decline each recommended line, which updates the work order. This adds object storage and anonymous users, which is why it isn't part of the MVP.
+
+**Out of scope:**
+Accounting integrations, SMS/email reminders, an online customer portal, labour-time catalogues, and multi-currency.
+
+---
+
+## 10. CV bullets (once built)
+- Built a multi-tenant SaaS backend for auto repair shops in **NestJS/TypeScript and PostgreSQL**, with tenant isolation enforced by **Postgres row-level security**.
+- Built concurrency-safe inventory and invoicing with **row-level locking and optimistic concurrency**, plus gap-free legal invoice numbering, all checked by concurrent integration tests.
+- Used **exclusion constraints** to prevent double-booking and **`pg_trgm`** for fuzzy VIN/plate search; wrote reporting queries with window functions.
+- Wrote **integration tests with Testcontainers**, set up CI on GitHub Actions, and deployed with Docker.
