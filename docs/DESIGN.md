@@ -189,9 +189,9 @@ Inserts the payment. Then, in the same transaction, if `SUM(payments) >= total` 
 | Users | `GET/POST /users`, `PATCH /users/:id` (owner only) |
 | Customers | `GET /customers?q=&limit=&cursor=` (name, phone, email, VAT number), `POST`, `GET/PATCH/DELETE /customers/:id` (`GET` includes the customer's vehicles) |
 | Vehicles | `GET /vehicles?q=&customerId=&limit=&cursor=` (plate, VIN, make, model), `POST`, `GET/PATCH/DELETE /vehicles/:id` (`GET` includes the owner), `GET /vehicles/:id/history` (work orders, newest first) |
-| Work orders | `GET /work-orders?status=&mechanic=`, `POST`, `GET/PATCH /work-orders/:id`, `POST /work-orders/:id/transition` `{to, version}` |
+| Work orders | `GET /work-orders?status=&mechanicId=&vehicleId=&limit=&cursor=` (newest first), `POST`, `GET/PATCH /work-orders/:id` (`GET` includes the vehicle and all lines; `PATCH` needs `version`), `POST /work-orders/:id/transition` `{to, version}` |
 | WO lines | `POST/PATCH/DELETE /work-orders/:id/labor-lines[/:lineId]`, same for `part-lines` |
-| Parts | `GET /parts?q=&lowStock=true`, `POST`, `PATCH /parts/:id`, `POST /parts/:id/receive`, `POST /parts/:id/adjust`, `GET /parts/:id/movements` |
+| Parts | `GET /parts?q=&lowStock=true&limit=&cursor=`, `POST`, `GET/PATCH /parts/:id`, `POST /parts/:id/receive` `{qty, costCents?}`, `POST /parts/:id/adjust` `{qtyDelta}`, `GET /parts/:id/movements` (newest first). Stock only changes through receive, adjust and completing a work order, so every unit is in the ledger. |
 | Invoices | `POST /work-orders/:id/invoice`, `GET /invoices`, `GET /invoices/:id`, `POST /invoices/:id/payments`, `POST /invoices/:id/void` |
 | Appointments | `GET /appointments?from=&to=&mechanic=`, `POST`, `PATCH /appointments/:id` |
 | Inspections (optional) | `GET/POST /inspection-templates`, `PATCH /inspection-templates/:id`, `POST /work-orders/:id/inspection` `{templateId}`, `GET /work-orders/:id/inspection`, `PATCH /inspections/:id/items/:itemId` `{status, note}`, `POST /inspections/:id/items/:itemId/convert` (creates a labor line; 409 if already converted), `POST /inspections/:id/complete`, `GET /vehicles/:id/inspections` |
@@ -202,6 +202,9 @@ Inserts the payment. Then, in the same transaction, if `SUM(payments) >= total` 
 - Reads are open to every role; creating, changing and deleting customers and vehicles needs owner or advisor.
 - Errors use one shape: `{ code, message, details? }` (a global exception filter). Postgres errors are mapped to HTTP codes: `23505` unique → 409 `ALREADY_EXISTS`; `23503` foreign key → 409 `IN_USE` when deleting a row that is still referenced, otherwise 422 `REFERENCE_NOT_FOUND`; `23514` check → 422; `23P01` exclusion → 409 `OVERLAP`; bad input syntax or out-of-range numbers → 400. Anything else is logged and returned as a bare 500 `INTERNAL_ERROR`, so database details never leak.
 - Roles: a **mechanic** sees and edits only work orders they are assigned to and cannot see invoices. An **advisor** can do everything except user management. An **owner** can do everything.
+- A mechanic is **assigned** to a work order when it has a labour line with their `mechanic_id` (one job can have several mechanics). On their orders, mechanics can set `diagnosis` and `mileageInKm` and move the order to `in_progress` and `done`; opening orders, changing lines and every other transition is for owners and advisors.
+- Work order rules: header fields and lines can change only while the order is `draft`, `approved` or `in_progress` (otherwise 409 `WORK_ORDER_CLOSED`). An invalid status change is 409 `INVALID_TRANSITION`; a stale `version` is 409 `VERSION_CONFLICT` with the current version in `details`. Completing an order without enough stock is 409 `INSUFFICIENT_STOCK` listing each short part, and changes nothing. Line changes lock the order row, so a line can't be added while the order is being completed.
+- Work order numbers are per shop (1, 2, 3, …), assigned under a per-shop advisory lock. Unlike invoice numbers they are not legally required to be gap-free.
 
 ### Report example (shows window functions)
 ```sql
@@ -245,7 +248,7 @@ garage-crm/
 
 ## 7. Testing strategy
 
-- **Unit:** the work order state machine and the invoice totals and VAT rounding.
+- **Unit:** the work order state machine (`src/**/*.spec.ts`) and the invoice totals and VAT rounding.
 - **Integration (real Postgres via Testcontainers):** every endpoint for the happy path plus authorisation failures.
 - **Tests that matter most (they show the DB work):**
   1. **Stock race:** two requests at once each try to consume the last unit of a part. Exactly one succeeds and stock never goes negative.

@@ -63,3 +63,15 @@ export async function ownerQuery<T extends object>(text: string, params: unknown
     await client.end();
   }
 }
+
+/** Adds a staff member to the shop and logs them in. */
+export async function addStaff(app: NestExpressApplication, owner: RegisteredShop, role: 'advisor' | 'mechanic') {
+  const email = uniqueEmail(role);
+  const created = await api(app)
+    .post('/api/v1/users')
+    .set(bearer(owner.accessToken))
+    .send({ email, fullName: `Test ${role}`, role, password: PASSWORD })
+    .expect(201);
+  const login = await api(app).post('/api/v1/auth/login').send({ email, password: PASSWORD }).expect(200);
+  return { id: created.body.id as string, accessToken: login.body.accessToken as string };
+}
