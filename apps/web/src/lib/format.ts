@@ -43,3 +43,10 @@ export const STATUS_COLORS = {
 const divRound = (a: number, b: number) => Math.floor((2 * a + b) / (2 * b));
 export const lineVatCents = (netCents: number, vatBp: number) => divRound(netCents * vatBp, 10_000);
 export const laborNetCents = (hours: number, rateCents: number) => divRound(Math.round(hours * 100) * rateCents, 100);
+
+/** "VW Golf", or just "VW" when the model isn't known. */
+export const carName = (v: { make: string; model: string | null }) => (v.model ? `${v.make} ${v.model}` : v.make);
+
+/** "CA1234KX · VW Golf", leaving out a missing plate. */
+export const carLabel = (v: { plate: string | null; make: string; model: string | null }) =>
+  v.plate ? `${v.plate} · ${carName(v)}` : carName(v);

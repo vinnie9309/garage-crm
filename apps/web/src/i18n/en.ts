@@ -125,6 +125,12 @@ export const en: typeof bg = {
     complaint: 'Complaint',
     pickerPlaceholder: 'Type a plate, VIN or model',
     pickerNone: 'No matching vehicle',
+    ownerPlaceholder: 'Search by name or phone',
+    ownerNone: 'No such customer',
+    newOwner: '+ New customer',
+    newOwnerName: 'Customer name',
+    existingOwner: 'Pick an existing customer',
+    moreDetails: '+ More details (year, engine, VIN, mileage)',
   },
   board: {
     title: 'Current jobs',
@@ -137,6 +143,7 @@ export const en: typeof bg = {
     complaint: "Customer's complaint",
     complaintPlaceholder: 'e.g. Squeaking from the front when braking',
     open: 'Open work order',
+    newVehicle: '+ Car not in the list',
   },
   workOrder: {
     title: 'Work order #{{number}}',

@@ -10,6 +10,7 @@ import { useAuth } from '../auth/AuthContext';
 import { PageHeader, QueryState } from '../components/common';
 import { CustomerFormModal, VehicleFormModal } from '../components/forms';
 import { showError, showSuccess } from '../lib/errors';
+import { carName } from '../lib/format';
 
 export function CustomerPage() {
   const { id = '' } = useParams();
@@ -83,8 +84,8 @@ export function CustomerPage() {
                   <Table.Tbody>
                     {customer.vehicles.map((v) => (
                       <Table.Tr key={v.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/vehicles/${v.id}`)}>
-                        <Table.Td fw={600}>{v.plate}</Table.Td>
-                        <Table.Td>{v.make} {v.model}</Table.Td>
+                        <Table.Td fw={600}>{v.plate ?? '—'}</Table.Td>
+                        <Table.Td>{carName(v)}</Table.Td>
                         <Table.Td>{v.year ?? ''}</Table.Td>
                       </Table.Tr>
                     ))}

@@ -33,16 +33,16 @@ export interface Customer {
 }
 
 export interface CustomerDetail extends Customer {
-  vehicles: { id: string; plate: string; make: string; model: string; year: number | null }[];
+  vehicles: { id: string; plate: string | null; make: string; model: string | null; year: number | null }[];
 }
 
 export interface Vehicle {
   id: string;
   customerId: string;
-  plate: string;
+  plate: string | null;
   vin: string | null;
   make: string;
-  model: string;
+  model: string | null;
   year: number | null;
   engine: string | null;
   mileageKm: number | null;
@@ -82,7 +82,7 @@ export interface WorkOrder {
 }
 
 export interface WorkOrderListItem extends WorkOrder {
-  vehicle: { id: string; plate: string; make: string; model: string };
+  vehicle: { id: string; plate: string | null; make: string; model: string | null };
 }
 
 export interface LaborLine {
@@ -105,7 +105,7 @@ export interface PartLine {
 }
 
 export interface WorkOrderDetail extends WorkOrder {
-  vehicle: { id: string; plate: string; make: string; model: string; customerId: string };
+  vehicle: { id: string; plate: string | null; make: string; model: string | null; customerId: string };
   laborLines: LaborLine[];
   partLines: PartLine[];
 }
@@ -141,7 +141,7 @@ export interface Invoice {
 export interface InvoiceDetail extends Invoice {
   seller: { name: string; vatNumber: string | null };
   buyer: { id: string; name: string; vatNumber: string | null };
-  vehicle: { id: string; plate: string; make: string; model: string; vin: string | null };
+  vehicle: { id: string; plate: string | null; make: string; model: string | null; vin: string | null };
   workOrderNumber: number;
   lines: {
     kind: 'labor' | 'part';
@@ -168,5 +168,5 @@ export interface Appointment {
 }
 
 export interface AppointmentListItem extends Appointment {
-  vehicle: { id: string; plate: string; make: string; model: string };
+  vehicle: { id: string; plate: string | null; make: string; model: string | null };
 }

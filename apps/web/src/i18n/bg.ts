@@ -123,6 +123,12 @@ export const bg = {
     complaint: 'Оплакване',
     pickerPlaceholder: 'Въведете рег. номер, VIN или модел',
     pickerNone: 'Няма такъв автомобил',
+    ownerPlaceholder: 'Търсете по име или телефон',
+    ownerNone: 'Няма такъв клиент',
+    newOwner: '+ Нов клиент',
+    newOwnerName: 'Име на клиента',
+    existingOwner: 'Избери съществуващ клиент',
+    moreDetails: '+ Още данни (година, двигател, VIN, километраж)',
   },
   board: {
     title: 'Текущи ремонти',
@@ -135,6 +141,7 @@ export const bg = {
     complaint: 'Оплакване на клиента',
     complaintPlaceholder: 'напр. Скърца отпред при спиране',
     open: 'Създай работна карта',
+    newVehicle: '+ Колата я няма в списъка',
   },
   workOrder: {
     title: 'Работна карта №{{number}}',
