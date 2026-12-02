@@ -2,7 +2,7 @@ import type { bg } from './bg';
 
 /** English. Typed as `typeof bg`, so a missing or extra key is a compile error. */
 export const en: typeof bg = {
-  app: { name: 'Garage CRM' },
+  app: { name: 'CaRM', tagline: 'Your shop, in order.' },
   common: {
     save: 'Save',
     add: 'Add',

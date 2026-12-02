@@ -1,4 +1,6 @@
-# Garage CRM
+# CaRM
+
+*Сервизът, подреден.* (Your shop, in order.)
 
 [![CI](https://github.com/vinnie9309/garage-crm/actions/workflows/ci.yml/badge.svg)](https://github.com/vinnie9309/garage-crm/actions/workflows/ci.yml)
 

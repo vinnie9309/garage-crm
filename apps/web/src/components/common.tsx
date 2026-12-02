@@ -7,6 +7,16 @@ import { LANGUAGES } from '../i18n';
 import { STATUS_COLORS } from '../lib/format';
 
 /** Page title with optional buttons on the right. */
+/** The CaRM wordmark, always set in Unbounded. */
+export function Wordmark({ order }: { order: 2 | 4 }) {
+  const { t } = useTranslation();
+  return (
+    <Title order={order} ff="Unbounded, sans-serif" fw={600}>
+      {t('app.name')}
+    </Title>
+  );
+}
+
 export function PageHeader({ title, children }: { title: ReactNode; children?: ReactNode }) {
   return (
     <Group justify="space-between" mb="md" wrap="wrap">
