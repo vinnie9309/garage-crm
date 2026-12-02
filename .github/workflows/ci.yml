@@ -33,7 +33,11 @@ jobs:
           --health-timeout 3s
           --health-retries 20
     env:
-      DATABASE_URL: postgres://garage:garage@localhost:5432/garage
+      # Owner role: migrations, seed, type generation.
+      MIGRATION_DATABASE_URL: postgres://garage:garage@localhost:5432/garage
+      # Restricted role the app runs as (row-level security applies).
+      DATABASE_URL: postgres://garage_app:garage_app@localhost:5432/garage
+      JWT_SECRET: ci-only-secret-at-least-32-characters-long
 
     steps:
       - uses: actions/checkout@v5
@@ -54,6 +58,9 @@ jobs:
           for _ in src/migrations/*.ts; do npm run -s migrate:down; done
           npm run migrate
 
+      - name: Let the app role log in
+        run: npm run db:dev-app-role
+
       - name: Generated DB types match the schema
         run: |
           npm run db:codegen
@@ -62,11 +69,14 @@ jobs:
       - name: Seed runs
         run: npm run seed
 
+      - name: Integration tests (Testcontainers)
+        run: npm test
+
       - name: Docker image builds, migrates and passes its health check
         run: |
           docker build -t garage-api .
-          docker run --rm --network host -e DATABASE_URL garage-api npm run migrate:prod
-          docker run -d --name api --network host -e DATABASE_URL garage-api
+          docker run --rm --network host -e MIGRATION_DATABASE_URL garage-api npm run migrate:prod
+          docker run -d --name api --network host -e DATABASE_URL -e JWT_SECRET garage-api
           for _ in $(seq 1 30); do
             if curl -fs localhost:3000/api/v1/health; then exit 0; fi
             sleep 1

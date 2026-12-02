@@ -149,6 +149,7 @@ export interface RefreshTokens {
   expires_at: Timestamp;
   id: Generated<string>;
   revoked_at: Timestamp | null;
+  shop_id: string;
   token_hash: string;
   user_id: string;
 }
