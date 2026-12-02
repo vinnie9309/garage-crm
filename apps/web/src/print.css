@@ -1,0 +1,9 @@
+/* Printing an invoice (Ctrl/Cmd+P → Save as PDF) shows only the invoice itself. */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .mantine-AppShell-main {
+    padding: 0 !important;
+  }
+}

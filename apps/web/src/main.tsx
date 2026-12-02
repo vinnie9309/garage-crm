@@ -1,0 +1,85 @@
+import '@mantine/core/styles.css';
+import '@mantine/dates/styles.css';
+import '@mantine/notifications/styles.css';
+import '@mantine/charts/styles.css';
+import './print.css';
+
+import { Center, createTheme, Loader, MantineProvider } from '@mantine/core';
+import { Notifications } from '@mantine/notifications';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router';
+import { ApiError } from './api/client';
+import { AuthProvider, useAuth } from './auth/AuthContext';
+import { Layout } from './components/Layout';
+import { AppointmentsPage } from './pages/AppointmentsPage';
+import { BoardPage } from './pages/BoardPage';
+import { CustomerPage } from './pages/CustomerPage';
+import { CustomersPage } from './pages/CustomersPage';
+import { InvoicePage } from './pages/InvoicePage';
+import { InvoicesPage } from './pages/InvoicesPage';
+import { LoginPage } from './pages/LoginPage';
+import { PartsPage } from './pages/PartsPage';
+import { ReportsPage } from './pages/ReportsPage';
+import { VehiclePage } from './pages/VehiclePage';
+import { VehiclesPage } from './pages/VehiclesPage';
+import { WorkOrderPage } from './pages/WorkOrderPage';
+
+const theme = createTheme({ primaryColor: 'indigo', defaultRadius: 'md' });
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      // Retrying a 4xx (not found, forbidden, invalid) won't change the answer.
+      retry: (failures, error) => !(error instanceof ApiError && error.status < 500) && failures < 2,
+    },
+  },
+});
+
+/** Shows the page only to logged-in users; sends everyone else to /login. */
+function RequireAuth() {
+  const { user } = useAuth();
+  if (user === undefined) {
+    return (
+      <Center mih="100vh">
+        <Loader />
+      </Center>
+    );
+  }
+  return user ? <Outlet /> : <Navigate to="/login" replace />;
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <MantineProvider theme={theme}>
+      <Notifications position="top-right" />
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route element={<RequireAuth />}>
+                <Route element={<Layout />}>
+                  <Route index element={<BoardPage />} />
+                  <Route path="work-orders/:id" element={<WorkOrderPage />} />
+                  <Route path="appointments" element={<AppointmentsPage />} />
+                  <Route path="vehicles" element={<VehiclesPage />} />
+                  <Route path="vehicles/:id" element={<VehiclePage />} />
+                  <Route path="customers" element={<CustomersPage />} />
+                  <Route path="customers/:id" element={<CustomerPage />} />
+                  <Route path="parts" element={<PartsPage />} />
+                  <Route path="invoices" element={<InvoicesPage />} />
+                  <Route path="invoices/:id" element={<InvoicePage />} />
+                  <Route path="reports" element={<ReportsPage />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Route>
+              </Route>
+            </Routes>
+          </BrowserRouter>
+        </AuthProvider>
+      </QueryClientProvider>
+    </MantineProvider>
+  </StrictMode>,
+);
