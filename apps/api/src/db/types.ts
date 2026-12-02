@@ -37,7 +37,7 @@ export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export type UserRole = "advisor" | "mechanic" | "owner";
 
-export type WorkOrderStatus = "approved" | "cancelled" | "done" | "draft" | "in_progress" | "invoiced";
+export type WorkOrderStatus = "approved" | "cancelled" | "done" | "draft" | "in_progress" | "invoiced" | "waiting";
 
 export interface Appointments {
   created_at: Generated<Timestamp>;
@@ -214,6 +214,7 @@ export interface Vehicles {
 
 export interface WorkOrders {
   advisor_id: string | null;
+  approved_total_cents: number | null;
   complaint: string;
   completed_at: Timestamp | null;
   created_at: Generated<Timestamp>;
@@ -227,6 +228,7 @@ export interface WorkOrders {
   updated_at: Generated<Timestamp>;
   vehicle_id: string;
   version: Generated<number>;
+  waiting_reason: string | null;
 }
 
 export interface DB {

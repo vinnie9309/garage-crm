@@ -15,7 +15,7 @@ import { showError } from '../lib/errors';
 import { carName, formatDate, STATUS_COLORS } from '../lib/format';
 
 /** The open stages of a job, in order. Invoiced and cancelled jobs leave this page. */
-const OPEN: WorkOrderStatus[] = ['draft', 'approved', 'in_progress', 'done'];
+const OPEN: WorkOrderStatus[] = ['draft', 'approved', 'in_progress', 'waiting', 'done'];
 const NOWRAP = { whiteSpace: 'nowrap' } as const;
 
 /**
@@ -101,6 +101,7 @@ export function BoardPage() {
                     <Table.Td>{carName(wo.vehicle)}</Table.Td>
                     <Table.Td w="100%" maw={0}>{/* takes the leftover width; long complaints end in … */}
                       <Text size="sm" truncate>{wo.complaint}</Text>
+                      {wo.waitingReason && <Text size="xs" c="yellow.8" truncate>{t('workOrder.waitingNote', { reason: wo.waitingReason })}</Text>}
                     </Table.Td>
                     <Table.Td style={NOWRAP}>
                       <StatusBadge kind="workOrder" status={wo.status} />

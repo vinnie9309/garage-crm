@@ -5,6 +5,7 @@ import { decodeCursor, toPage } from '../../common/pagination';
 import { TenantDb } from '../../db/tenant-db';
 import type { WorkOrders } from '../../db/types';
 import type { AuthUser } from '../auth/auth-user';
+import { laborNetCents, partNetCents, totals, vatCents } from '../invoices/invoice-math';
 import { StockService } from '../parts/stock.service';
 import { canTransition, isEditable, roleMaySet } from './work-order-status';
 import {
@@ -17,7 +18,7 @@ import {
 
 const COLUMNS = [
   'id', 'number', 'status', 'vehicle_id', 'complaint', 'diagnosis', 'mileage_in_km', 'advisor_id',
-  'opened_at', 'completed_at', 'version', 'created_at', 'updated_at',
+  'opened_at', 'completed_at', 'approved_total_cents', 'waiting_reason', 'version', 'created_at', 'updated_at',
 ] as const;
 type WorkOrderRow = Pick<Selectable<WorkOrders>, (typeof COLUMNS)[number]>;
 
@@ -63,8 +64,14 @@ export class WorkOrdersService {
     if (!row) throw new NotFoundException();
 
     const trx = this.tenantDb.trx;
-    const [vehicle, laborLines, partLines] = await Promise.all([
-      trx.selectFrom('vehicles').select(['id', 'plate', 'make', 'model', 'customer_id']).where('id', '=', row.vehicle_id).executeTakeFirstOrThrow(),
+    const [vehicle, shop, laborLines, partLines] = await Promise.all([
+      trx
+        .selectFrom('vehicles as v')
+        .innerJoin('customers as c', 'c.id', 'v.customer_id')
+        .select(['v.id', 'v.plate', 'v.make', 'v.model', 'v.customer_id', 'c.name as customer_name', 'c.phone as customer_phone'])
+        .where('v.id', '=', row.vehicle_id)
+        .executeTakeFirstOrThrow(),
+      trx.selectFrom('shops').select(['name', 'vat_number']).executeTakeFirstOrThrow(),
       trx
         .selectFrom('labor_lines')
         .select(['id', 'mechanic_id', 'description', 'hours_x100', 'rate_cents', 'vat_bp'])
@@ -84,6 +91,9 @@ export class WorkOrdersService {
     return {
       ...toDto(row),
       vehicle: { id: vehicle.id, plate: vehicle.plate, make: vehicle.make, model: vehicle.model, customerId: vehicle.customer_id },
+      // For the printed offer.
+      customer: { name: vehicle.customer_name, phone: vehicle.customer_phone },
+      shop: { name: shop.name, vatNumber: shop.vat_number },
       laborLines: laborLines.map(toLaborLineDto),
       partLines: partLines.map((l) => ({
         id: l.id,
@@ -146,7 +156,7 @@ export class WorkOrdersService {
   }
 
   /** Moves the order along its lifecycle. Completing it takes its parts out of stock. */
-  async transition(id: string, { to, version }: TransitionInput, user: AuthUser) {
+  async transition(id: string, { to, version, reason }: TransitionInput, user: AuthUser) {
     const current = await this.lock(id, user, version);
     if (!canTransition(current.status, to)) {
       throw new ConflictException({
@@ -157,13 +167,17 @@ export class WorkOrdersService {
     if (!roleMaySet(user.role, to)) throw new ForbiddenException(`Mechanics cannot set a work order to ${to}`);
 
     if (to === 'done') await this.stock.consumeForWorkOrder(id);
+    // Remember what the customer agreed to, so later changes to the total stand out.
+    const approvedTotal = to === 'approved' ? await this.totalCents(id) : undefined;
 
     const row = await this.tenantDb.trx
       .updateTable('work_orders')
       .set((eb) => ({
         status: to,
         version: eb('version', '+', 1),
+        waiting_reason: to === 'waiting' ? reason || null : null,
         ...(to === 'done' && { completed_at: sql<Date>`now()` }),
+        ...(approvedTotal !== undefined && { approved_total_cents: approvedTotal }),
       }))
       .where('id', '=', id)
       .returning(COLUMNS)
@@ -190,6 +204,20 @@ export class WorkOrdersService {
       });
     }
     return row;
+  }
+
+  /** The order's total with VAT, rounded per line exactly as its invoice will be. */
+  private async totalCents(id: string) {
+    const trx = this.tenantDb.trx;
+    const [labor, parts] = await Promise.all([
+      trx.selectFrom('labor_lines').select(['hours_x100', 'rate_cents', 'vat_bp']).where('work_order_id', '=', id).execute(),
+      trx.selectFrom('part_lines').select(['qty', 'unit_price_cents', 'vat_bp']).where('work_order_id', '=', id).execute(),
+    ]);
+    const nets = [
+      ...labor.map((l) => ({ net: laborNetCents(l.hours_x100, l.rate_cents), vatBp: l.vat_bp })),
+      ...parts.map((l) => ({ net: partNetCents(l.qty, l.unit_price_cents), vatBp: l.vat_bp })),
+    ];
+    return totals(nets.map((l) => ({ netCents: l.net, vatCents: vatCents(l.net, l.vatBp) }))).totalCents;
   }
 
   /** Ids of orders with a labour line for this mechanic. */
@@ -232,6 +260,8 @@ function toDto(row: WorkOrderRow) {
     advisorId: row.advisor_id,
     openedAt: row.opened_at,
     completedAt: row.completed_at,
+    approvedTotalCents: row.approved_total_cents,
+    waitingReason: row.waiting_reason,
     version: row.version,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

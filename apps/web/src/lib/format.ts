@@ -30,7 +30,7 @@ export const toCents = (euros: number) => Math.round(euros * 100);
 
 /** Badge colours per status. The labels are translated: `status.<kind>.<status>` in i18n. */
 export const STATUS_COLORS = {
-  workOrder: { draft: 'gray', approved: 'blue', in_progress: 'orange', done: 'green', invoiced: 'teal', cancelled: 'red' },
+  workOrder: { draft: 'gray', approved: 'blue', in_progress: 'orange', waiting: 'yellow', done: 'green', invoiced: 'teal', cancelled: 'red' },
   invoice: { issued: 'orange', paid: 'green', void: 'gray' },
   appointment: { booked: 'blue', done: 'green', cancelled: 'gray' },
 } satisfies {
@@ -43,6 +43,20 @@ export const STATUS_COLORS = {
 const divRound = (a: number, b: number) => Math.floor((2 * a + b) / (2 * b));
 export const lineVatCents = (netCents: number, vatBp: number) => divRound(netCents * vatBp, 10_000);
 export const laborNetCents = (hours: number, rateCents: number) => divRound(Math.round(hours * 100) * rateCents, 100);
+
+/** A work order's lines summed with the invoice's rounding (VAT per line). */
+export function orderTotals(wo: {
+  laborLines: { hours: number; rateCents: number; vatBp: number }[];
+  partLines: { qty: number; unitPriceCents: number; vatBp: number }[];
+}) {
+  const lines = [
+    ...wo.laborLines.map((l) => ({ net: laborNetCents(l.hours, l.rateCents), vatBp: l.vatBp })),
+    ...wo.partLines.map((l) => ({ net: l.qty * l.unitPriceCents, vatBp: l.vatBp })),
+  ];
+  const netCents = lines.reduce((s, l) => s + l.net, 0);
+  const vatCents = lines.reduce((s, l) => s + lineVatCents(l.net, l.vatBp), 0);
+  return { netCents, vatCents, totalCents: netCents + vatCents };
+}
 
 /** "VW Golf", or just "VW" when the model isn't known. */
 export const carName = (v: { make: string; model: string | null }) => (v.model ? `${v.make} ${v.model}` : v.make);
