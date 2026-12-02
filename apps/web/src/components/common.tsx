@@ -2,7 +2,7 @@ import { Alert, Badge, Button, Center, Group, Loader, SegmentedControl, Title } 
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/client';
-import type { AppointmentStatus, InvoiceStatus, WorkOrderStatus } from '../api/types';
+import type { AppointmentStatus, InvoiceStatus, PartOrderStatus, WorkOrderStatus } from '../api/types';
 import { LANGUAGES } from '../i18n';
 import { STATUS_COLORS } from '../lib/format';
 
@@ -50,7 +50,8 @@ export function QueryState({ isLoading, error, children }: { isLoading: boolean;
 type StatusBadgeProps =
   | { kind: 'workOrder'; status: WorkOrderStatus }
   | { kind: 'invoice'; status: InvoiceStatus }
-  | { kind: 'appointment'; status: AppointmentStatus };
+  | { kind: 'appointment'; status: AppointmentStatus }
+  | { kind: 'partOrder'; status: PartOrderStatus };
 
 export function StatusBadge({ kind, status }: StatusBadgeProps) {
   const { t } = useTranslation();

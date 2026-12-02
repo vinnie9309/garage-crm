@@ -5,7 +5,7 @@ import { decodeCursor, toPage } from '../../common/pagination';
 import { TenantDb } from '../../db/tenant-db';
 import type { Invoices } from '../../db/types';
 import type { AuthUser } from '../auth/auth-user';
-import { WorkOrdersService } from '../work-orders/work-orders.service';
+import { partLinesQuery, WorkOrdersService } from '../work-orders/work-orders.service';
 import { laborNetCents, partNetCents, totals, vatCents } from './invoice-math';
 import type { CreatePaymentInput, ListInvoicesInput } from './invoices.schemas';
 
@@ -218,14 +218,7 @@ export class InvoicesService {
         .orderBy('created_at')
         .orderBy('id')
         .execute(),
-      trx
-        .selectFrom('part_lines as pl')
-        .innerJoin('parts as p', 'p.id', 'pl.part_id')
-        .select(['p.sku', 'p.name', 'pl.qty', 'pl.unit_price_cents', 'pl.vat_bp'])
-        .where('pl.work_order_id', '=', workOrderId)
-        .orderBy('pl.created_at')
-        .orderBy('pl.id')
-        .execute(),
+      partLinesQuery(trx).where('pl.work_order_id', '=', workOrderId).orderBy('pl.created_at').orderBy('pl.id').execute(),
     ]);
     const withVat = <T extends { netCents: number; vatBp: number }>(l: T) => ({ ...l, vatCents: vatCents(l.netCents, l.vatBp) });
     return [
@@ -242,7 +235,7 @@ export class InvoicesService {
       ...parts.map((l) =>
         withVat({
           kind: 'part' as const,
-          description: `${l.name} (${l.sku})`,
+          description: l.sku ? `${l.name} (${l.sku})` : l.name,
           qty: l.qty,
           unitPriceCents: l.unit_price_cents,
           netCents: partNetCents(l.qty, l.unit_price_cents),

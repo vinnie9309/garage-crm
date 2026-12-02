@@ -7,7 +7,7 @@ import { api, bearer, createTestApp, ownerQuery, registerShop } from './helpers'
 const SHOP_TABLES = [
   'users', 'refresh_tokens', 'customers', 'vehicles', 'suppliers', 'parts', 'work_orders',
   'labor_lines', 'part_lines', 'stock_movements', 'invoice_counters', 'invoices', 'payments',
-  'appointments', 'audit_log',
+  'appointments', 'audit_log', 'shop_part_orders',
 ];
 
 describe('private demo shops', () => {

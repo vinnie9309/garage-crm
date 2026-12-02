@@ -2,6 +2,7 @@ import {
   ActionIcon,
   Alert,
   Anchor,
+  Autocomplete,
   Button,
   Card,
   Divider,
@@ -9,6 +10,7 @@ import {
   Group,
   Modal,
   NumberInput,
+  SegmentedControl,
   Select,
   Stack,
   Stepper,
@@ -18,15 +20,17 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
 import { IconPrinter, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, query } from '../api/client';
 import type { Invoice, InvoiceDetail, Page, Role, WorkOrderDetail, WorkOrderStatus } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { PageHeader, QueryState, StatusBadge } from '../components/common';
+import { OrderForm, OrderStatus, ReceivedButton, useSupplierNames } from '../components/partOrders';
 import { MechanicPicker, PartPicker, useStaff } from '../components/pickers';
 import { showError, showSuccess } from '../lib/errors';
 import { carLabel, formatDateTime, formatKm, formatMoney, laborNetCents, orderTotals, toCents } from '../lib/format';
@@ -395,14 +399,48 @@ function LaborLines({ wo, canEdit, isOffer, onChanged, onError }: {
 
 function PartLines({ wo, canEdit, isOffer, onChanged }: { wo: WorkOrderDetail; canEdit: boolean; isOffer: boolean; onChanged: () => void }) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  // Most shops type the part in; the catalogue is for those who keep stock.
+  const [source, setSource] = useState<'typed' | 'stock'>('typed');
   const [partId, setPartId] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [sku, setSku] = useState('');
+  const [price, setPrice] = useState<number | string>('');
   const [qty, setQty] = useState<number | string>(1);
+  const [supplier, setSupplier] = useState('');
+  const [expectedOn, setExpectedOn] = useState<string | null>(null);
+  const [ordering, setOrdering] = useState<string | null>(null);
+  const suppliers = useSupplierNames();
+  // Ordering starts once the customer has approved; the offer only prices the parts.
+  const showOrders = !isOffer;
+  // In the repair step a typed-in part can be recorded as ordered right away.
+  const withOrder = showOrders && source === 'typed';
+  const columns = 4 + (showOrders ? 1 : 0) + (canEdit ? 1 : 0);
 
   const add = useMutation({
-    mutationFn: () => api.post(`/work-orders/${wo.id}/part-lines`, { partId, qty: Number(qty) }),
+    mutationFn: (orderStatus?: 'needed' | 'ordered') =>
+      api.post(
+        `/work-orders/${wo.id}/part-lines`,
+        source === 'stock'
+          ? { partId, qty: Number(qty) }
+          : {
+              name: name.trim(),
+              sku: sku.trim() || null,
+              qty: Number(qty),
+              unitPriceCents: toCents(Number(price)),
+              ...(withOrder && { orderStatus, supplierName: supplier.trim() || null, expectedOn }),
+            },
+      ),
     onSuccess: () => {
       setPartId(null);
+      setName('');
+      setSku('');
+      setPrice('');
       setQty(1);
+      setSupplier('');
+      setExpectedOn(null);
+      queryClient.invalidateQueries({ queryKey: ['part-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['suppliers'] });
       onChanged();
     },
     onError: showError,
@@ -412,6 +450,7 @@ function PartLines({ wo, canEdit, isOffer, onChanged }: { wo: WorkOrderDetail; c
     onSuccess: onChanged,
     onError: showError,
   });
+  const ready = source === 'stock' ? !!partId : !!name.trim() && price !== '';
 
   return (
     <Card withBorder>
@@ -423,30 +462,53 @@ function PartLines({ wo, canEdit, isOffer, onChanged }: { wo: WorkOrderDetail; c
             <Table.Th ta="right">{t('workOrder.qty')}</Table.Th>
             <Table.Th ta="right">{t('workOrder.unitPrice')}</Table.Th>
             <Table.Th ta="right">{t('common.net')}</Table.Th>
+            {showOrders && <Table.Th>{t('workOrder.order')}</Table.Th>}
             {canEdit && <Table.Th />}
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
           {wo.partLines.map((l) => (
-            <Table.Tr key={l.id}>
-              <Table.Td>
-                {l.name} <Text span size="xs" c="dimmed">{l.sku}</Text>
-              </Table.Td>
-              <Table.Td ta="right">{l.qty}</Table.Td>
-              <Table.Td ta="right">{formatMoney(l.unitPriceCents)}</Table.Td>
-              <Table.Td ta="right">{formatMoney(l.qty * l.unitPriceCents)}</Table.Td>
-              {canEdit && (
+            <Fragment key={l.id}>
+              <Table.Tr>
                 <Table.Td>
-                  <ActionIcon variant="subtle" color="red" onClick={() => remove.mutate(l.id)} aria-label={t('common.removeLine')}>
-                    <IconTrash size={16} />
-                  </ActionIcon>
+                  {l.name} {l.sku && <Text span size="xs" c="dimmed">{l.sku}</Text>}
                 </Table.Td>
+                <Table.Td ta="right">{l.qty}</Table.Td>
+                <Table.Td ta="right">{formatMoney(l.unitPriceCents)}</Table.Td>
+                <Table.Td ta="right">{formatMoney(l.qty * l.unitPriceCents)}</Table.Td>
+                {showOrders && (
+                  <Table.Td>
+                    <Group gap="xs" wrap="nowrap">
+                      <OrderStatus line={l} />
+                      {canEdit && l.orderStatus === 'needed' && ordering !== l.id && (
+                        <Button size="xs" variant="default" onClick={() => setOrdering(l.id)}>
+                          {t('partOrder.order')}
+                        </Button>
+                      )}
+                      {canEdit && l.orderStatus === 'ordered' && <ReceivedButton workOrderId={wo.id} lineId={l.id} />}
+                    </Group>
+                  </Table.Td>
+                )}
+                {canEdit && (
+                  <Table.Td>
+                    <ActionIcon variant="subtle" color="red" onClick={() => remove.mutate(l.id)} aria-label={t('common.removeLine')}>
+                      <IconTrash size={16} />
+                    </ActionIcon>
+                  </Table.Td>
+                )}
+              </Table.Tr>
+              {ordering === l.id && (
+                <Table.Tr bg="var(--mantine-color-gray-0)">
+                  <Table.Td colSpan={columns}>
+                    <OrderForm workOrderId={wo.id} line={l} onDone={() => setOrdering(null)} />
+                  </Table.Td>
+                </Table.Tr>
               )}
-            </Table.Tr>
+            </Fragment>
           ))}
           {wo.partLines.length === 0 && (
             <Table.Tr>
-              <Table.Td colSpan={5} c="dimmed">{t('workOrder.noParts')}</Table.Td>
+              <Table.Td colSpan={columns} c="dimmed">{t('workOrder.noParts')}</Table.Td>
             </Table.Tr>
           )}
         </Table.Tbody>
@@ -455,19 +517,68 @@ function PartLines({ wo, canEdit, isOffer, onChanged }: { wo: WorkOrderDetail; c
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            add.mutate();
+            add.mutate(withOrder ? 'ordered' : undefined);
           }}
         >
+          <SegmentedControl
+            mt="md"
+            size="xs"
+            value={source}
+            onChange={(v) => setSource(v as typeof source)}
+            data={[
+              { value: 'typed', label: t('workOrder.newPart') },
+              { value: 'stock', label: t('workOrder.fromStock') },
+            ]}
+          />
           <Group mt="sm" align="end" wrap="wrap">
-            <PartPicker value={partId} onChange={setPartId} style={{ flex: 1, minWidth: 260 }} />
+            {source === 'stock' ? (
+              <PartPicker value={partId} onChange={setPartId} style={{ flex: 1, minWidth: 260 }} />
+            ) : (
+              <>
+                <TextInput
+                  label={t('workOrder.part')}
+                  placeholder={t('workOrder.partNamePlaceholder')}
+                  maxLength={200}
+                  value={name}
+                  onChange={(e) => setName(e.currentTarget.value)}
+                  style={{ flex: 1, minWidth: 180 }}
+                />
+                <TextInput label={t('workOrder.skuOptional')} maxLength={60} w={150} value={sku} onChange={(e) => setSku(e.currentTarget.value)} />
+              </>
+            )}
             <NumberInput label={t('workOrder.qty')} min={1} w={80} value={qty} onChange={setQty} />
-            <Button type="submit" loading={add.isPending} disabled={!partId}>
-              {t('common.add')}
-            </Button>
+            {source === 'typed' && (
+              <NumberInput label={t('workOrder.priceEur')} min={0} decimalScale={2} w={110} value={price} onChange={setPrice} />
+            )}
+            {!withOrder && (
+              <Button type="submit" loading={add.isPending} disabled={!ready}>
+                {t('common.add')}
+              </Button>
+            )}
           </Group>
+          {withOrder && (
+            <Group mt="sm" align="end" wrap="wrap">
+              <Autocomplete
+                label={t('partOrder.supplier')}
+                placeholder={t('partOrder.supplierPlaceholder')}
+                data={suppliers}
+                maxLength={200}
+                value={supplier}
+                onChange={setSupplier}
+                style={{ flex: 1, minWidth: 180 }}
+              />
+              <DateInput label={t('partOrder.expectedOptional')} value={expectedOn} onChange={setExpectedOn} valueFormat="DD MMM YYYY" clearable w={170} />
+              <Button type="submit" loading={add.isPending && add.variables === 'ordered'} disabled={!ready}>
+                {t('partOrder.markOrdered')}
+              </Button>
+              <Button variant="default" loading={add.isPending && add.variables === 'needed'} disabled={!ready} onClick={() => add.mutate('needed')}>
+                {t('workOrder.addToOrder')}
+              </Button>
+            </Group>
+          )}
         </form>
       )}
-      {canEdit && (
+      {canEdit && source === 'stock' && (
         <Text size="xs" c="dimmed" mt="xs">
           {t('workOrder.stockNote')}
         </Text>

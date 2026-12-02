@@ -1,6 +1,8 @@
-import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { TenantDb } from '../../db/tenant-db';
 import type { AuthUser } from '../auth/auth-user';
+import { StockService } from '../parts/stock.service';
+import { supplierIdNamed } from '../parts/suppliers';
 import { isEditable } from './work-order-status';
 import type {
   CreateLaborLineInput,
@@ -8,10 +10,9 @@ import type {
   UpdateLaborLineInput,
   UpdatePartLineInput,
 } from './work-orders.schemas';
-import { notEditable, toLaborLineDto, WorkOrdersService } from './work-orders.service';
+import { notEditable, partLinesQuery, toLaborLineDto, toPartLineDto, WorkOrdersService } from './work-orders.service';
 
 const LABOR_COLUMNS = ['id', 'mechanic_id', 'description', 'hours_x100', 'rate_cents', 'vat_bp'] as const;
-const PART_COLUMNS = ['id', 'part_id', 'qty', 'unit_price_cents', 'vat_bp'] as const;
 
 /**
  * Labour and part lines. Every change first locks the order and checks it is
@@ -23,6 +24,7 @@ export class WorkOrderLinesService {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly workOrders: WorkOrdersService,
+    private readonly stock: StockService,
   ) {}
 
   async addLabor(workOrderId: string, input: CreateLaborLineInput, user: AuthUser) {
@@ -73,45 +75,95 @@ export class WorkOrderLinesService {
     if (!row) throw new NotFoundException();
   }
 
-  /** Copies the part's current price onto the line. The same part again adds to the existing line's qty. */
+  /**
+   * A catalogue part copies its current price; the same part again adds to the
+   * existing line's qty. It counts as received when the stock covers it, and
+   * otherwise needs ordering. A typed-in part always starts as needing ordering.
+   */
   async addPart(workOrderId: string, input: CreatePartLineInput, user: AuthUser) {
     await this.lockOpen(workOrderId, user);
+    const base = {
+      shop_id: this.tenantDb.tenant.shopId,
+      work_order_id: workOrderId,
+      qty: input.qty,
+      vat_bp: input.vatBp,
+      supplier_id: input.supplierName ? await supplierIdNamed(this.tenantDb, input.supplierName) : null,
+      expected_on: input.expectedOn ?? null,
+    };
+
+    if (!('partId' in input)) {
+      const { id } = await this.tenantDb.trx
+        .insertInto('part_lines')
+        .values({ ...base, name: input.name, sku: input.sku ?? null, unit_price_cents: input.unitPriceCents, order_status: input.orderStatus ?? 'needed' })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      return this.partLine(id);
+    }
+
     const part = await this.tenantDb.trx
       .selectFrom('parts')
-      .select('price_cents')
+      .select(['price_cents', 'qty_on_hand'])
       .where('id', '=', input.partId)
       .executeTakeFirst();
     if (!part) throw new UnprocessableEntityException({ code: 'REFERENCE_NOT_FOUND', message: 'Part not found' });
 
-    const row = await this.tenantDb.trx
+    const { id } = await this.tenantDb.trx
       .insertInto('part_lines')
       .values({
-        shop_id: this.tenantDb.tenant.shopId,
-        work_order_id: workOrderId,
+        ...base,
         part_id: input.partId,
-        qty: input.qty,
         unit_price_cents: part.price_cents,
-        vat_bp: input.vatBp,
+        order_status: input.orderStatus ?? (part.qty_on_hand >= input.qty ? 'received' : 'needed'),
       })
       .onConflict((oc) =>
         oc.columns(['work_order_id', 'part_id']).doUpdateSet((eb) => ({ qty: eb('part_lines.qty', '+', eb.ref('excluded.qty')) })),
       )
-      .returning(PART_COLUMNS)
+      .returning('id')
       .executeTakeFirstOrThrow();
-    return toPartLineDto(row);
+    return this.partLine(id);
   }
 
+  /**
+   * Changes the line's amounts or where the part is on its way. Receiving a
+   * catalogue part books it into stock, so finishing the repair can take it
+   * out again; a received part therefore stays received.
+   */
   async updatePart(workOrderId: string, lineId: string, input: UpdatePartLineInput, user: AuthUser) {
     await this.lockOpen(workOrderId, user);
-    const row = await this.tenantDb.trx
-      .updateTable('part_lines')
-      .set({ qty: input.qty, unit_price_cents: input.unitPriceCents, vat_bp: input.vatBp })
+    const current = await this.tenantDb.trx
+      .selectFrom('part_lines')
+      .select(['order_status'])
       .where('id', '=', lineId)
       .where('work_order_id', '=', workOrderId)
-      .returning(PART_COLUMNS)
       .executeTakeFirst();
-    if (!row) throw new NotFoundException();
-    return toPartLineDto(row);
+    if (!current) throw new NotFoundException();
+    if (current.order_status === 'received' && input.orderStatus && input.orderStatus !== 'received') {
+      throw new ConflictException({ code: 'PART_RECEIVED', message: 'This part has already arrived' });
+    }
+
+    const supplierId = input.supplierName ? await supplierIdNamed(this.tenantDb, input.supplierName) : input.supplierName;
+    const row = await this.tenantDb.trx
+      .updateTable('part_lines')
+      .set({
+        qty: input.qty,
+        unit_price_cents: input.unitPriceCents,
+        vat_bp: input.vatBp,
+        order_status: input.orderStatus,
+        supplier_id: supplierId,
+        expected_on: input.expectedOn,
+      })
+      .where('id', '=', lineId)
+      .returning(['id', 'part_id', 'qty', 'order_status'])
+      .executeTakeFirstOrThrow();
+
+    if (row.part_id && current.order_status !== 'received' && row.order_status === 'received') {
+      await this.stock.receive(row.part_id, row.qty);
+    }
+    return this.partLine(row.id);
+  }
+
+  private async partLine(id: string) {
+    return toPartLineDto(await partLinesQuery(this.tenantDb.trx).where('pl.id', '=', id).executeTakeFirstOrThrow());
   }
 
   async removePart(workOrderId: string, lineId: string, user: AuthUser) {
@@ -131,6 +183,3 @@ export class WorkOrderLinesService {
   }
 }
 
-function toPartLineDto(l: { id: string; part_id: string; qty: number; unit_price_cents: number; vat_bp: number }) {
-  return { id: l.id, partId: l.part_id, qty: l.qty, unitPriceCents: l.unit_price_cents, vatBp: l.vat_bp };
-}
