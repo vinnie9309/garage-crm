@@ -132,7 +132,7 @@ Demo shops are thrown away:
 - after **30 minutes** without activity (no session renewal), e.g. the tab was closed;
 - **2 hours** after creation at the latest.
 
-Cleanup runs every 5 minutes and before each new demo starts. At most **20** demo shops exist at once; a new one replaces the oldest. `POST /auth/demo` has the same per-IP rate limit as login.
+Cleanup runs every 5 minutes while any demo shop exists, and before each new demo starts. At most **100** demo shops exist at once; past that, the ones used least recently go first. `POST /auth/demo` has the same per-IP rate limit as login.
 
 Only shops marked `is_demo` can be deleted this way: the app role has no right to delete shops, and goes through database functions (migration `0010_demo_shops`) that refuse any other shop.
 
