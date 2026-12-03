@@ -5,12 +5,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { api, query } from '../../api/client';
-import type { Invoice, InvoiceDetail, Page, WorkOrderDetail, WorkOrderStatus } from '../../api/types';
+import type { Invoice, InvoiceDetail, Page, WorkOrderAction, WorkOrderDetail } from '../../api/types';
 import { Form } from '../../components/common';
 import { confirmDanger } from '../../lib/confirm';
 import { showSuccess } from '../../lib/errors';
-import { actionsFor, type FlowAction } from '../../lib/workOrderFlow';
-import { useCan, useUser } from '../../stores/auth';
+import { arrangeActions, type FlowAction } from '../../lib/workOrderFlow';
+import { useCan } from '../../stores/auth';
 
 /**
  * The header buttons: a step back, move the order along (pausing first asks what
@@ -19,14 +19,13 @@ import { useCan, useUser } from '../../stores/auth';
 export function WorkOrderActions({ wo, onChanged, onError }: { wo: WorkOrderDetail; onChanged: () => void; onError: (e: unknown) => void }) {
   const { t } = useTranslation();
   const can = useCan();
-  const { role } = useUser();
   const staff = can('owner', 'advisor');
   const [pausing, setPausing] = useState(false);
-  const { back, others, main } = actionsFor(wo.status, role);
+  const { back, others, main } = arrangeActions(wo.actions);
 
-  const transition = useMutation({
-    mutationFn: ({ to, reason }: { to: WorkOrderStatus; reason?: string }) =>
-      api.post(`/work-orders/${wo.id}/transition`, { to, reason, version: wo.version }),
+  const act = useMutation({
+    mutationFn: ({ action, reason }: { action: WorkOrderAction; reason?: string }) =>
+      api.post(`/work-orders/${wo.id}/actions`, { action, reason, version: wo.version }),
     onSuccess: () => {
       setPausing(false);
       onChanged();
@@ -34,22 +33,22 @@ export function WorkOrderActions({ wo, onChanged, onError }: { wo: WorkOrderDeta
     onError,
   });
 
-  const run = (a: FlowAction) => {
-    if (a.to === 'waiting') return setPausing(true);
-    if (a.to !== 'cancelled') return transition.mutate({ to: a.to });
-    confirmDanger({ message: t('workOrder.confirmCancel'), confirmLabel: t('workOrder.cancel'), onConfirm: () => transition.mutate({ to: 'cancelled' }) });
+  const run = ({ action }: FlowAction) => {
+    if (action === 'pause') return setPausing(true);
+    if (action !== 'cancel') return act.mutate({ action });
+    confirmDanger({ message: t('workOrder.confirmCancel'), confirmLabel: t('workOrder.cancel'), onConfirm: () => act.mutate({ action }) });
   };
 
   const actionButton = (a: FlowAction) => (
     <Button
-      key={a.to}
+      key={a.action}
       color={a === back ? 'gray' : a.color}
       variant={a.variant}
       leftSection={a === back ? <IconArrowBackUp size={16} /> : undefined}
-      loading={transition.isPending && transition.variables.to === a.to}
+      loading={act.isPending && act.variables.action === a.action}
       onClick={() => run(a)}
     >
-      {t(`workOrder.${a.label}`)}
+      {t(`workOrder.${a.action}`)}
     </Button>
   );
 
@@ -66,7 +65,7 @@ export function WorkOrderActions({ wo, onChanged, onError }: { wo: WorkOrderDeta
       {main && actionButton(main)}
       {wo.status === 'done' && staff && <IssueInvoiceButton wo={wo} onChanged={onChanged} onError={onError} />}
       {staff && <InvoiceLink wo={wo} />}
-      {pausing && <PauseModal loading={transition.isPending} onPause={(reason) => transition.mutate({ to: 'waiting', reason })} onClose={() => setPausing(false)} />}
+      {pausing && <PauseModal loading={act.isPending} onPause={(reason) => act.mutate({ action: 'pause', reason })} onClose={() => setPausing(false)} />}
     </>
   );
 }

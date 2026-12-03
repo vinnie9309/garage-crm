@@ -42,8 +42,8 @@ describe('reports', () => {
       await o.post(`/work-orders/${wo.id}/labor-lines`, { description: 'Work', hours, rateCents: 5000, mechanicId }).expect(201);
       if (partId) await o.post(`/work-orders/${wo.id}/part-lines`, { partId, qty }).expect(201);
       let version = 1;
-      for (const to of ['approved', 'in_progress', 'done']) {
-        version = (await o.post(`/work-orders/${wo.id}/transition`, { to, version }).expect(200)).body.version;
+      for (const action of ['approve', 'finish']) {
+        version = (await o.post(`/work-orders/${wo.id}/actions`, { action, version }).expect(200)).body.version;
       }
       const invoice = (await o.post(`/work-orders/${wo.id}/invoice`).expect(201)).body;
       return { workOrderId: wo.id as string, invoiceId: invoice.id as string };

@@ -46,3 +46,5 @@ export const AdjustStockSchema = z.object({
   qtyDelta: z.number().int().min(-100_000).max(100_000).refine((n) => n !== 0, 'must not be 0'),
 });
 export type AdjustStockInput = z.output<typeof AdjustStockSchema>;
+
+export const SuggestionsQuery = z.object({ q: z.string().trim().min(1).max(100) });

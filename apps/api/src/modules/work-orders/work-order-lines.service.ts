@@ -77,8 +77,8 @@ export class WorkOrderLinesService {
 
   /**
    * A catalogue part copies its current price; the same part again adds to the
-   * existing line's qty. It counts as received when the stock covers it, and
-   * otherwise needs ordering. A typed-in part always starts as needing ordering.
+   * existing line's qty. Where the shop keeps stock, it counts as received when the
+   * stock covers it. Otherwise, and for a typed-in part, it starts as needing ordering.
    */
   async addPart(workOrderId: string, input: CreatePartLineInput, user: AuthUser) {
     await this.lockOpen(workOrderId, user);
@@ -113,7 +113,7 @@ export class WorkOrderLinesService {
         ...base,
         part_id: input.partId,
         unit_price_cents: part.price_cents,
-        order_status: input.orderStatus ?? (part.qty_on_hand >= input.qty ? 'received' : 'needed'),
+        order_status: input.orderStatus ?? ((await this.stock.keepsStock()) && part.qty_on_hand >= input.qty ? 'received' : 'needed'),
       })
       .onConflict((oc) =>
         oc.columns(['work_order_id', 'part_id']).doUpdateSet((eb) => ({ qty: eb('part_lines.qty', '+', eb.ref('excluded.qty')) })),
@@ -124,9 +124,9 @@ export class WorkOrderLinesService {
   }
 
   /**
-   * Changes the line's amounts or where the part is on its way. Receiving a
-   * catalogue part books it into stock, so finishing the repair can take it
-   * out again; a received part therefore stays received.
+   * Changes the line's amounts or where the part is on its way. Where the shop keeps
+   * stock, receiving a catalogue part books it into stock, so finishing the repair can
+   * take it out again; a received part therefore stays received.
    */
   async updatePart(workOrderId: string, lineId: string, input: UpdatePartLineInput, user: AuthUser) {
     await this.lockOpen(workOrderId, user);
@@ -156,7 +156,7 @@ export class WorkOrderLinesService {
       .returning(['id', 'part_id', 'qty', 'order_status'])
       .executeTakeFirstOrThrow();
 
-    if (row.part_id && current.order_status !== 'received' && row.order_status === 'received') {
+    if (row.part_id && current.order_status !== 'received' && row.order_status === 'received' && (await this.stock.keepsStock())) {
       await this.stock.receive(row.part_id, row.qty);
     }
     return this.partLine(row.id);

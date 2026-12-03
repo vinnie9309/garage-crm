@@ -65,7 +65,7 @@ export function QueryState({ isLoading, error, children }: { isLoading: boolean;
 }
 
 type StatusBadgeProps =
-  | { kind: 'workOrder'; status: WorkOrderStatus }
+  | { kind: 'workOrder'; status: WorkOrderStatus | 'waiting' }
   | { kind: 'invoice'; status: InvoiceStatus }
   | { kind: 'appointment'; status: AppointmentStatus }
   | { kind: 'partOrder'; status: PartOrderStatus };
@@ -75,7 +75,7 @@ export function StatusBadge({ kind, status }: StatusBadgeProps) {
   const colors: Record<string, string> = STATUS_COLORS[kind];
   return (
     <Badge color={colors[status] ?? 'gray'} variant="light" miw="max-content">
-      {t(`status.${kind}.${status}` as `status.workOrder.${WorkOrderStatus}`)}
+      {t(`status.${kind}.${status}` as `status.workOrder.${WorkOrderStatus | 'waiting'}`)}
     </Badge>
   );
 }

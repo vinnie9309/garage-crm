@@ -33,12 +33,12 @@ export const toCents = (euros: number) => Math.round(euros * 100);
 
 /** Badge colours per status. The labels are translated: `status.<kind>.<status>` in i18n. */
 export const STATUS_COLORS = {
-  workOrder: { draft: 'gray', approved: 'blue', in_progress: 'orange', waiting: 'yellow', done: 'green', invoiced: 'teal', cancelled: 'red' },
+  workOrder: { draft: 'gray', in_progress: 'orange', waiting: 'yellow', done: 'green', invoiced: 'teal', cancelled: 'red' },
   invoice: { issued: 'orange', paid: 'green', void: 'gray' },
   appointment: { booked: 'blue', done: 'green', cancelled: 'gray' },
   partOrder: { needed: 'yellow', ordered: 'blue', received: 'green' },
 } satisfies {
-  workOrder: Record<WorkOrderStatus, string>;
+  workOrder: Record<WorkOrderStatus | 'waiting', string>; // a paused repair shows as waiting
   invoice: Record<InvoiceStatus, string>;
   appointment: Record<AppointmentStatus, string>;
   partOrder: Record<PartOrderStatus, string>;

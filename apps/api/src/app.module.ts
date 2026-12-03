@@ -15,6 +15,7 @@ import { InvoicesModule } from './modules/invoices/invoices.module';
 import { PartOrdersModule } from './modules/part-orders/part-orders.module';
 import { PartsModule } from './modules/parts/parts.module';
 import { ReportsModule } from './modules/reports/reports.module';
+import { ShopModule } from './modules/shop/shop.module';
 import { UsersModule } from './modules/users/users.module';
 import { VehiclesModule } from './modules/vehicles/vehicles.module';
 import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
@@ -38,6 +39,7 @@ import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
     InvoicesModule,
     AppointmentsModule,
     ReportsModule,
+    ShopModule,
   ],
   controllers: [HealthController],
   providers: [

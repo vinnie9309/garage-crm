@@ -12,6 +12,7 @@ import {
   ListPartsQuery,
   type ReceiveStockInput,
   ReceiveStockSchema,
+  SuggestionsQuery,
   type UpdatePartInput,
   UpdatePartSchema,
 } from './parts.schemas';
@@ -29,6 +30,12 @@ export class PartsController {
   @Get()
   list(@Query(new ZodValidationPipe(ListPartsQuery)) query: ListPartsInput) {
     return this.parts.list(query);
+  }
+
+  /** What to suggest while a part's name is typed on a work order. */
+  @Get('suggestions')
+  suggestions(@Query(new ZodValidationPipe(SuggestionsQuery)) query: z.output<typeof SuggestionsQuery>) {
+    return this.parts.suggestions(query.q);
   }
 
   @Get(':id')

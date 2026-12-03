@@ -6,12 +6,13 @@ import { api } from '../../api/client';
 import type { WorkOrderDetail } from '../../api/types';
 import { Form, RemoveButton } from '../../components/common';
 import { ExpectedDateInput, OrderButton, OrderFormRow, OrderStatus, PartName, ReceivedButton, SupplierInput } from '../../components/partOrders';
-import { PartPicker } from '../../components/pickers';
+import { PartNameInput, PartPicker } from '../../components/pickers';
 import { ScrollTable, TextCell } from '../../components/tables';
 import { confirmDanger } from '../../lib/confirm';
 import { showError } from '../../lib/errors';
 import { formatMoney, toCents } from '../../lib/format';
 import { useFields } from '../../lib/useFields';
+import { useKeepsStock } from '../../lib/useShop';
 
 type PartLine = WorkOrderDetail['partLines'][number];
 
@@ -101,13 +102,16 @@ function OrderCell({ workOrderId, line, canEdit, ordering, onOrder }: { workOrde
 const EMPTY = { name: '', sku: '', supplier: '' };
 
 /**
- * Adds a part: typed in (most shops) or from the stock catalogue. In the repair
- * step a typed-in part can be recorded as ordered right away.
+ * Adds a part: typed in (the name suggests parts used before), or, where the shop
+ * keeps stock, from the stock catalogue. In the repair step a typed-in part can be
+ * recorded as ordered right away.
  */
 function AddPartForm({ workOrderId, withOrder: orderStep, onAdded }: { workOrderId: string; withOrder: boolean; onAdded: () => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [source, setSource] = useState<'typed' | 'stock'>('typed');
+  const keepsStock = useKeepsStock();
+  const [chosenSource, setSource] = useState<'typed' | 'stock'>('typed');
+  const source = keepsStock ? chosenSource : 'typed';
   const [partId, setPartId] = useState<string | null>(null);
   const { values: text, setValues: setText, bind } = useFields(EMPTY);
   const [price, setPrice] = useState<number | string>('');
@@ -150,22 +154,35 @@ function AddPartForm({ workOrderId, withOrder: orderStep, onAdded }: { workOrder
   return (
     <>
       <Form onSubmit={() => add.mutate(withOrder ? 'ordered' : undefined)}>
-        <SegmentedControl
-          mt="md"
-          size="xs"
-          value={source}
-          onChange={(v) => setSource(v as typeof source)}
-          data={[
-            { value: 'typed', label: t('workOrder.newPart') },
-            { value: 'stock', label: t('workOrder.fromStock') },
-          ]}
-        />
-        <Group mt="sm" align="end" wrap="wrap">
+        {keepsStock && (
+          <SegmentedControl
+            mt="md"
+            size="xs"
+            value={source}
+            onChange={(v) => setSource(v as typeof source)}
+            data={[
+              { value: 'typed', label: t('workOrder.newPart') },
+              { value: 'stock', label: t('workOrder.fromStock') },
+            ]}
+          />
+        )}
+        <Group mt={keepsStock ? 'sm' : 'md'} align="end" wrap="wrap">
           {source === 'stock' ? (
             <PartPicker value={partId} onChange={setPartId} style={{ flex: 1, minWidth: 260 }} />
           ) : (
             <>
-              <TextInput label={t('workOrder.part')} placeholder={t('workOrder.partNamePlaceholder')} maxLength={200} style={{ flex: 1, minWidth: 180 }} {...bind('name')} />
+              <PartNameInput
+                label={t('workOrder.part')}
+                placeholder={t('workOrder.partNamePlaceholder')}
+                maxLength={200}
+                style={{ flex: 1, minWidth: 180 }}
+                value={text.name}
+                onChange={(name) => setText((v) => ({ ...v, name }))}
+                onPick={(part) => {
+                  setText((v) => ({ ...v, sku: part.sku ?? '' }));
+                  setPrice(part.priceCents / 100);
+                }}
+              />
               <TextInput label={t('workOrder.skuOptional')} maxLength={60} w={150} {...bind('sku')} />
             </>
           )}

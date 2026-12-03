@@ -71,7 +71,7 @@ erDiagram
 - trigram index on `plate`
 
 **work_orders** `id, shop_id, number, vehicle_id, status, complaint, diagnosis, mileage_in_km, advisor_id, opened_at, completed_at, version`
-- `status`: `draft → approved → in_progress → done → invoiced`. `cancelled` is reachable from `draft` and `approved`. Each of `approved`, `in_progress` and `done` can step back one stage (owners and advisors) to fix a mistake: back to `draft` forgets the approved total; reopening a `done` order puts its parts back into stock and clears `completed_at`.
+- `status`: `draft → in_progress → done → invoiced`. Approving the offer starts the repair and remembers the approved total. A repair can be paused while it waits for something: it stays `in_progress` with `waiting = true` and an optional `waiting_reason`, and has to be resumed before it is finished. `cancelled` is reachable from `draft` and `in_progress`. `in_progress` and `done` can step back one stage (owners and advisors) to fix a mistake: back to `draft` forgets the approved total; reopening a `done` order puts its parts back into stock and clears `completed_at`.
 - `UNIQUE (shop_id, number)`
 - `CHECK ((status IN ('done','invoiced')) = (completed_at IS NOT NULL))`
 
@@ -147,17 +147,19 @@ Implemented in migration `0008_app_role_and_rls` and `src/db/tenant-db.ts`.
 These are where most of the DB work lives.
 
 ### 4.1 Complete a work order (consume stock)
+Stock tracking is a shop setting (`shops.keeps_stock`), off by default: most shops buy parts for each job. With it off, finishing a work order doesn't touch stock, and the parts catalogue is a price list.
 ```
 BEGIN;
-  UPDATE work_orders SET status='done', completed_at=now(), version=version+1
-    WHERE id=$1 AND status='in_progress' AND version=$2  -- optimistic lock; 0 rows → 409
-  SELECT id, qty_on_hand FROM parts WHERE id = ANY($partIds)
+  SELECT id, status, waiting, version FROM work_orders WHERE id=$1 FOR UPDATE;  -- stale version → 409
+  -- only where the shop keeps stock:
+  SELECT id FROM parts WHERE id = ANY($partIds)
     ORDER BY id FOR UPDATE;          -- fixed lock order prevents deadlocks
-  UPDATE parts SET qty_on_hand = qty_on_hand - $qty WHERE id = $partId;  -- CHECK >= 0 rejects overdraw
+  UPDATE parts SET qty_on_hand = qty_on_hand - $qty WHERE id = $partId;  -- may go below zero
   INSERT INTO stock_movements (...) VALUES (..., -$qty, 'work_order', ...);
+  UPDATE work_orders SET status='done', completed_at=now(), version=version+1 WHERE id=$1;
 COMMIT;
 ```
-If any part is short, the whole thing rolls back and the API returns `409 INSUFFICIENT_STOCK` with the missing parts listed.
+A short count never holds up a repair: it goes below zero and shows on the parts page. Reopening the order puts back exactly what its movements took, so turning the setting on or off in between gives back nothing that was never taken.
 
 ### 4.2 Issue an invoice (gap-free numbering)
 ```
@@ -193,9 +195,10 @@ Only an invoice with no payments can be voided. It keeps its number (voided invo
 | Users | `GET/POST /users`, `PATCH /users/:id` (owner only) |
 | Customers | `GET /customers?q=&limit=&cursor=` (name, phone, email, VAT number), `POST`, `GET/PATCH/DELETE /customers/:id` (`GET` includes the customer's vehicles) |
 | Vehicles | `GET /vehicles?q=&customerId=&limit=&cursor=` (plate, VIN, make, model), `POST`, `GET/PATCH/DELETE /vehicles/:id` (`GET` includes the owner), `GET /vehicles/:id/history` (work orders, newest first) |
-| Work orders | `GET /work-orders?status=&mechanicId=&vehicleId=&limit=&cursor=` (newest first), `POST`, `GET/PATCH /work-orders/:id` (`GET` includes the vehicle and all lines; `PATCH` needs `version`), `POST /work-orders/:id/transition` `{to, version}` |
+| Work orders | `GET /work-orders?status=&mechanicId=&vehicleId=&limit=&cursor=` (newest first), `POST`, `GET/PATCH /work-orders/:id` (`GET` includes the vehicle and all lines; `PATCH` needs `version`), `POST /work-orders/:id/actions` `{action, version, reason?}` |
 | WO lines | `POST/PATCH/DELETE /work-orders/:id/labor-lines[/:lineId]`, same for `part-lines` |
-| Parts | `GET /parts?q=&lowStock=true&limit=&cursor=`, `POST`, `GET/PATCH /parts/:id`, `POST /parts/:id/receive` `{qty, costCents?}`, `POST /parts/:id/adjust` `{qtyDelta}`, `GET /parts/:id/movements` (newest first). Stock only changes through receive, adjust and completing a work order, so every unit is in the ledger. |
+| Shop | `GET /shop` (name, VAT number, `keepsStock`), `PATCH /shop` `{keepsStock}` (owner only) |
+| Parts | `GET /parts/suggestions?q=` (catalogue parts and parts typed in before, for the work order's part name), `GET /parts?q=&lowStock=true&limit=&cursor=`, `POST`, `GET/PATCH /parts/:id`, `POST /parts/:id/receive` `{qty, costCents?}`, `POST /parts/:id/adjust` `{qtyDelta}`, `GET /parts/:id/movements` (newest first). Stock only changes through receive, adjust and completing a work order, so every unit is in the ledger. |
 | Invoices | `POST /work-orders/:id/invoice` (409 `INVALID_TRANSITION` unless the order is `done`, 409 `NOTHING_TO_INVOICE` without lines), `GET /invoices?status=&workOrderId=&limit=&cursor=` (newest first, with `paidCents` and `balanceCents`), `GET /invoices/:id` (seller, buyer, vehicle, lines with net and VAT, payments), `POST /invoices/:id/payments` `{amountCents, method, paidAt?}`, `POST /invoices/:id/void`. Owners and advisors only. |
 | Appointments | `GET /appointments?from=&to=&mechanicId=&vehicleId=&status=` (a calendar window of at most 62 days; mechanics see only their own), `POST`, `GET/PATCH /appointments/:id`. Any appointment can be edited in any status: moved, extended, reassigned, set to `done` or `cancelled`, or reopened as `booked` (which takes its slot back, so it is overlap-checked again). Overlaps are 409 `OVERLAP`, enforced by the exclusion constraint even under concurrent requests. |
 | Inspections (optional) | `GET/POST /inspection-templates`, `PATCH /inspection-templates/:id`, `POST /work-orders/:id/inspection` `{templateId}`, `GET /work-orders/:id/inspection`, `PATCH /inspections/:id/items/:itemId` `{status, note}`, `POST /inspections/:id/items/:itemId/convert` (creates a labor line; 409 if already converted), `POST /inspections/:id/complete`, `GET /vehicles/:id/inspections` |
@@ -206,8 +209,8 @@ Only an invoice with no payments can be voided. It keeps its number (voided invo
 - Reads are open to every role; creating, changing and deleting customers and vehicles needs owner or advisor.
 - Errors use one shape: `{ code, message, details? }` (a global exception filter). Postgres errors are mapped to HTTP codes: `23505` unique → 409 `ALREADY_EXISTS` (with `details.constraint` for the known ones, such as a duplicate plate, so the frontend can say which field clashed in the user's language); `23503` foreign key → 409 `IN_USE` when deleting a row that is still referenced, otherwise 422 `REFERENCE_NOT_FOUND`; `23514` check → 422; `23P01` exclusion → 409 `OVERLAP`; bad input syntax or out-of-range numbers → 400. Anything else is logged and returned as a bare 500 `INTERNAL_ERROR`, so database details never leak.
 - Roles: a **mechanic** sees and edits only work orders they are assigned to and cannot see invoices. An **advisor** can do everything except user management. An **owner** can do everything.
-- A mechanic is **assigned** to a work order when it has a labour line with their `mechanic_id` (one job can have several mechanics). On their orders, mechanics can set `diagnosis` and `mileageInKm` and move the order to `in_progress` and `done`; opening orders, changing lines and every other transition is for owners and advisors.
-- Work order rules: header fields and lines can change only while the order is `draft`, `approved` or `in_progress` (otherwise 409 `WORK_ORDER_CLOSED`). An invalid status change is 409 `INVALID_TRANSITION`; a stale `version` is 409 `VERSION_CONFLICT` with the current version in `details`. Completing an order without enough stock is 409 `INSUFFICIENT_STOCK` listing each short part, and changes nothing. A `done` order is changed by reopening it, so its stock is returned and taken again when it is done. Line changes lock the order row, so a line can't be added while the order is being completed.
+- A mechanic is **assigned** to a work order when it has a labour line with their `mechanic_id` (one job can have several mechanics). On their orders, mechanics can set `diagnosis` and `mileageInKm` and pause, resume and finish the order; opening orders, changing lines and every other action is for owners and advisors.
+- Work order rules: the actions are `approve`, `pause`, `resume`, `finish`, `backToOffer`, `reopen` and `cancel`, and live only in the API (`work-order-status.ts`). Every work order is sent with `actions` (what its reader may do now) and `editable`, and the web app shows exactly those buttons. Header fields and lines can change only while the order is `draft` or `in_progress` (otherwise 409 `WORK_ORDER_CLOSED`). An action the order doesn't offer in its state is 409 `INVALID_TRANSITION`, and one the role may not take is 403; a stale `version` is 409 `VERSION_CONFLICT` with the current version in `details`. A `done` order is changed by reopening it, so its stock is returned and taken again when it is done. Line changes lock the order row, so a line can't be added while the order is being completed.
 - Work order numbers are per shop (1, 2, 3, …), assigned under a per-shop advisory lock. Unlike invoice numbers they are not legally required to be gap-free.
 
 ### Report example (shows window functions)
@@ -255,7 +258,7 @@ garage-crm/
 - **Unit:** the work order state machine (`src/**/*.spec.ts`) and the invoice totals and VAT rounding.
 - **Integration (real Postgres via Testcontainers):** every endpoint for the happy path plus authorisation failures.
 - **Tests that matter most (they show the DB work):**
-  1. **Stock race:** two requests at once each try to consume the last unit of a part. Exactly one succeeds and stock never goes negative.
+  1. **Stock race:** two requests at once each consume the last unit of a part. Both succeed, they queue on the part's row, and the count ends at -1.
   2. **Invoice numbering:** 20 concurrent invoice requests produce numbers 1..20 with no gaps or duplicates.
   3. **Double-booking:** overlapping appointments for the same mechanic return 409.
   4. **Tenant isolation:** shop A's token cannot read or modify shop B's records, even by ID.

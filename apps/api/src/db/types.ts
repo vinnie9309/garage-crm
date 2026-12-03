@@ -39,7 +39,7 @@ export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export type UserRole = "advisor" | "mechanic" | "owner";
 
-export type WorkOrderStatus = "approved" | "cancelled" | "done" | "draft" | "in_progress" | "invoiced" | "waiting";
+export type WorkOrderStatus = "cancelled" | "done" | "draft" | "in_progress" | "invoiced";
 
 export interface Appointments {
   created_at: Generated<Timestamp>;
@@ -180,6 +180,7 @@ export interface Shops {
   default_vat_bp: Generated<number>;
   id: Generated<string>;
   is_demo: Generated<boolean>;
+  keeps_stock: Generated<boolean>;
   name: string;
   updated_at: Generated<Timestamp>;
   vat_number: string | null;
@@ -249,6 +250,7 @@ export interface WorkOrders {
   updated_at: Generated<Timestamp>;
   vehicle_id: string;
   version: Generated<number>;
+  waiting: Generated<boolean>;
   waiting_reason: string | null;
 }
 

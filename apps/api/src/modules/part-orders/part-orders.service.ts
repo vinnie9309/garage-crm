@@ -5,8 +5,6 @@ import { supplierIdNamed } from '../parts/suppliers';
 import { partLinesQuery, toPartLineDto } from '../work-orders/work-orders.service';
 import type { CreateShopOrderInput } from './part-orders.schemas';
 
-/** Work orders whose parts can still be ordered: approved by the customer and not finished. */
-const IN_REPAIR = ['approved', 'in_progress', 'waiting'] as const;
 
 @Injectable()
 export class PartOrdersService {
@@ -23,7 +21,7 @@ export class PartOrdersService {
       .innerJoin('vehicles as v', 'v.id', 'wo.vehicle_id')
       .select(['wo.id as work_order_id', 'wo.number as work_order_number', 'v.plate', 'v.make', 'v.model'])
       .where('pl.order_status', '=', status)
-      .where('wo.status', 'in', IN_REPAIR)
+      .where('wo.status', '=', 'in_progress') // approved by the customer and not finished
       .orderBy('wo.number')
       .orderBy('pl.id')
       .limit(500)

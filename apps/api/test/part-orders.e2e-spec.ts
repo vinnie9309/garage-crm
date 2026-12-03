@@ -26,9 +26,9 @@ describe('part orders', () => {
   async function newOrder() {
     return (await o().post('/work-orders', { vehicleId }).expect(201)).body as { id: string; number: number; version: number };
   }
-  async function moveTo(id: string, ...statuses: string[]) {
+  async function moveTo(id: string, ...actions: string[]) {
     let version = (await o().get(`/work-orders/${id}`).expect(200)).body.version;
-    for (const to of statuses) version = (await o().post(`/work-orders/${id}/transition`, { to, version }).expect(200)).body.version;
+    for (const action of actions) version = (await o().post(`/work-orders/${id}/actions`, { action, version }).expect(200)).body.version;
   }
   const idsIn = async (status: string) =>
     (await o().get(`/part-orders?status=${status}`).expect(200)).body.map((l: { id: string }) => l.id) as string[];
@@ -40,7 +40,7 @@ describe('part orders', () => {
     await o().post(`/work-orders/${order.id}/part-lines`, { name: 'Coolant', qty: 2, unitPriceCents: 900 }).expect(201);
 
     // Finishing doesn't wait for stock, and the invoice names the parts.
-    await moveTo(order.id, 'approved', 'in_progress', 'done');
+    await moveTo(order.id, 'approve', 'finish');
     const invoice = await o().post(`/work-orders/${order.id}/invoice`).expect(201);
     expect(invoice.body.lines.map((l: { description: string }) => l.description)).toEqual(['Timing belt (CT1028)', 'Coolant']);
     expect(invoice.body.subtotalCents).toBe(3800 + 2 * 900);
@@ -62,7 +62,7 @@ describe('part orders', () => {
     const line = (await o().post(`/work-orders/${order.id}/part-lines`, { name: 'Brake pads', qty: 1, unitPriceCents: 4200 }).expect(201)).body;
     expect(await idsIn('needed')).not.toContain(line.id); // still an offer
 
-    await moveTo(order.id, 'approved');
+    await moveTo(order.id, 'approve');
     expect(await idsIn('needed')).toContain(line.id);
 
     const ordered = await o()
@@ -91,6 +91,7 @@ describe('part orders', () => {
   });
 
   it('marks a catalogue part as received when stock covers it, and books an ordered one into stock on arrival', async () => {
+    await o().patch('/shop', { keepsStock: true }).expect(200);
     const make = async (sku: string, stock: number) => {
       const part = await o().post('/parts', { sku, name: sku, costCents: 1000, priceCents: 2000 }).expect(201);
       if (stock) await o().post(`/parts/${part.body.id}/receive`, { qty: stock }).expect(201);
@@ -104,17 +105,17 @@ describe('part orders', () => {
     expect(shelfLine.body).toMatchObject({ orderStatus: 'received', name: 'FILTER-1', sku: 'FILTER-1' });
     expect(missingLine.body.orderStatus).toBe('needed');
 
-    await moveTo(order.id, 'approved', 'in_progress');
+    await moveTo(order.id, 'approve');
     await o().patch(`/work-orders/${order.id}/part-lines/${missingLine.body.id}`, { orderStatus: 'received' }).expect(200);
     expect((await o().get(`/parts/${missing}`).expect(200)).body.qtyOnHand).toBe(2);
 
-    await moveTo(order.id, 'done');
+    await moveTo(order.id, 'finish');
     expect((await o().get(`/parts/${missing}`).expect(200)).body.qtyOnHand).toBe(0);
   });
 
   it('adds a part to a car as already ordered', async () => {
     const order = await newOrder();
-    await moveTo(order.id, 'approved');
+    await moveTo(order.id, 'approve');
     const line = await o()
       .post(`/work-orders/${order.id}/part-lines`, {
         name: 'Wiper blades', qty: 2, unitPriceCents: 1500, orderStatus: 'ordered', supplierName: 'Wipers Ltd', expectedOn: '2026-12-03',

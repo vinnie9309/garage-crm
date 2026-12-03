@@ -5,7 +5,7 @@ import type { WorkOrderDetail, WorkOrderStatus } from '../../api/types';
 import { PageHeader, QueryState, StatusBadge } from '../../components/common';
 import { formatMoney, orderTotals } from '../../lib/format';
 import { useWorkOrder, useWorkOrderSync } from '../../lib/useWorkOrders';
-import { flowStep, isEditable } from '../../lib/workOrderFlow';
+import { badgeStatus, flowStep } from '../../lib/workOrderFlow';
 import { useCan } from '../../stores/auth';
 import { Details } from './Details';
 import { LaborLines } from './LaborLines';
@@ -26,7 +26,7 @@ function WorkOrderView({ wo }: { wo: WorkOrderDetail }) {
   const { t } = useTranslation();
   const can = useCan();
   const { refresh, onError } = useWorkOrderSync(wo.id);
-  const editable = isEditable(wo.status);
+  const { editable } = wo;
   const canEditLines = editable && can('owner', 'advisor');
   // Before the customer approves, the lines are the offer; mechanics come in afterwards.
   const isOffer = wo.status === 'draft';
@@ -36,7 +36,7 @@ function WorkOrderView({ wo }: { wo: WorkOrderDetail }) {
       <PageHeader
         title={
           <Group gap="sm">
-            {t('workOrder.title', { number: wo.number })} <StatusBadge kind="workOrder" status={wo.status} />
+            {t('workOrder.title', { number: wo.number })} <StatusBadge kind="workOrder" status={badgeStatus(wo)} />
           </Group>
         }
       >
@@ -79,10 +79,10 @@ function FlowStepper({ status }: { status: WorkOrderStatus }) {
 function Notices({ wo }: { wo: WorkOrderDetail }) {
   const { t } = useTranslation();
   const total = orderTotals(wo).totalCents;
-  const totalChanged = isEditable(wo.status) && wo.approvedTotalCents !== null && wo.approvedTotalCents !== total;
+  const totalChanged = wo.editable && wo.approvedTotalCents !== null && wo.approvedTotalCents !== total;
   return (
     <>
-      {wo.status === 'waiting' && (
+      {wo.waiting && (
         <Alert color="yellow" variant="light">
           {wo.waitingReason ? t('workOrder.waitingNote', { reason: wo.waitingReason }) : t('workOrder.waitingNoReason')}
         </Alert>

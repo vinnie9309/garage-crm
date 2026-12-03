@@ -1,7 +1,9 @@
 /** Shapes of the API's responses. Money is always integer cents; dates are ISO strings. */
 
 export type Role = 'owner' | 'advisor' | 'mechanic';
-export type WorkOrderStatus = 'draft' | 'approved' | 'in_progress' | 'waiting' | 'done' | 'invoiced' | 'cancelled';
+export type WorkOrderStatus = 'draft' | 'in_progress' | 'done' | 'invoiced' | 'cancelled';
+/** What can be done with a work order; the API says which ones each order offers its reader. */
+export type WorkOrderAction = 'approve' | 'pause' | 'resume' | 'finish' | 'backToOffer' | 'reopen' | 'cancel';
 export type InvoiceStatus = 'issued' | 'paid' | 'void';
 export type AppointmentStatus = 'booked' | 'cancelled' | 'done';
 export type PartOrderStatus = 'needed' | 'ordered' | 'received';
@@ -81,8 +83,14 @@ export interface WorkOrder {
   completedAt: string | null;
   /** The total with VAT the customer approved; null until approved. */
   approvedTotalCents: number | null;
-  /** What a paused repair waits for; only set while it is `waiting`. */
+  /** A repair paused while it waits for something (a part, the customer's answer). */
+  waiting: boolean;
+  /** What a paused repair waits for; only set while it waits. */
   waitingReason: string | null;
+  /** The actions the current user may take now, decided by the API. */
+  actions: WorkOrderAction[];
+  /** Whether details and lines can still change (until the work is done). */
+  editable: boolean;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -128,6 +136,21 @@ export interface WorkOrderDetail extends WorkOrder {
   shop: { name: string; vatNumber: string | null };
   laborLines: LaborLine[];
   partLines: PartLine[];
+}
+
+/** The user's shop and its settings. */
+export interface Shop {
+  name: string;
+  vatNumber: string | null;
+  /** Off for most shops, which buy parts for each job. */
+  keepsStock: boolean;
+}
+
+/** A part to suggest while its name is typed on a work order. */
+export interface PartSuggestion {
+  name: string;
+  sku: string | null;
+  priceCents: number;
 }
 
 export interface Part {

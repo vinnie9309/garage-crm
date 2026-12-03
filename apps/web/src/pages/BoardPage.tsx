@@ -9,11 +9,12 @@ import { LinkRow, SortTh, TableCard } from '../components/tables';
 import { boardRows, countLabel, totalLabel } from '../lib/board';
 import { carName, formatDate, STATUS_COLORS } from '../lib/format';
 import { type SortColumn, time, useSortedRows } from '../lib/sort';
+import { badgeStatus } from '../lib/workOrderFlow';
 import { useWorkOrdersByStatus } from '../lib/useWorkOrders';
 import { useCan } from '../stores/auth';
 
 /** The open stages of a job, in order. Invoiced and cancelled jobs leave this page. */
-const OPEN: WorkOrderStatus[] = ['draft', 'approved', 'in_progress', 'waiting', 'done'];
+const OPEN: WorkOrderStatus[] = ['draft', 'in_progress', 'done'];
 
 const SORTS = {
   opened: { type: 'date', value: (wo) => time(wo.openedAt) },
@@ -74,7 +75,7 @@ export function BoardPage() {
                   {wo.waitingReason && <Text size="xs" c="var(--mantine-color-yellow-text)" truncate>{t('workOrder.waitingNote', { reason: wo.waitingReason })}</Text>}
                 </Table.Td>
                 <Table.Td>
-                  <StatusBadge kind="workOrder" status={wo.status} />
+                  <StatusBadge kind="workOrder" status={badgeStatus(wo)} />
                 </Table.Td>
                 <Table.Td c="dimmed">{formatDate(wo.openedAt)}</Table.Td>
               </LinkRow>

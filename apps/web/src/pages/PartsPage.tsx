@@ -1,5 +1,5 @@
-import { Badge, Button, Group, Menu, Modal, NumberInput, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { ActionIcon, Badge, Button, Group, Menu, Modal, NumberInput, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
+import { IconPencil } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -12,6 +12,7 @@ import { formatMoney, toCents } from '../lib/format';
 import { sortParams, useSort } from '../lib/sort';
 import { useList } from '../lib/useList';
 import { useSearch } from '../lib/useSearch';
+import { useKeepsStock, useSetKeepsStock } from '../lib/useShop';
 import { useCan } from '../stores/auth';
 
 type StockAction = { part: Part; kind: 'receive' | 'adjust' };
@@ -19,25 +20,41 @@ type StockAction = { part: Part; kind: 'receive' | 'adjust' };
 /** How each column sorts; the API does the sorting, so every page follows it. */
 const SORTS = { price: 'number', cost: 'number' } as const;
 
+/**
+ * The parts catalogue. Where the shop keeps stock it shows cost and stock levels with
+ * the stock operations; otherwise it is a price list, offered when parts are added.
+ */
 export function PartsPage() {
   const { t } = useTranslation();
   const can = useCan();
   const canEdit = can('owner', 'advisor');
+  const keepsStock = useKeepsStock();
+  const setKeepsStock = useSetKeepsStock();
   const { search, setSearch, q } = useSearch();
   const [lowStock, setLowStock] = useState(false);
   const sorting = useSort(SORTS);
-  const list = useList<Part>('/parts', { q, lowStock: lowStock || undefined, ...sortParams(sorting.sort) });
-  const [newOpen, newModal] = useDisclosure();
+  const list = useList<Part>('/parts', { q, lowStock: (keepsStock && lowStock) || undefined, ...sortParams(sorting.sort) });
+  // null: closed; 'new': adding a part; a part: editing it.
+  const [editing, setEditing] = useState<Part | 'new' | null>(null);
   const [stockAction, setStockAction] = useState<StockAction | null>(null);
 
   return (
     <>
       <PageHeader title={t('part.title')}>
-        {canEdit && <AddButton onClick={newModal.open}>{t('part.new')}</AddButton>}
+        {can('owner') && (
+          <Switch
+            label={t('part.keepsStock')}
+            checked={keepsStock}
+            disabled={setKeepsStock.isPending}
+            onChange={(e) => setKeepsStock.mutate(e.currentTarget.checked)}
+          />
+        )}
+        {/* Without stock, parts are typed on the work order; the catalogue only grows where stock is kept. */}
+        {canEdit && keepsStock && <AddButton onClick={() => setEditing('new')}>{t('part.new')}</AddButton>}
       </PageHeader>
       <Group mb="md">
         <SearchInput placeholder={t('part.search')} mb={0} style={{ flex: 1 }} value={search} onChange={setSearch} />
-        <Switch label={t('part.lowStock')} checked={lowStock} onChange={(e) => setLowStock(e.currentTarget.checked)} />
+        {keepsStock && <Switch label={t('part.lowStock')} checked={lowStock} onChange={(e) => setLowStock(e.currentTarget.checked)} />}
       </Group>
       <QueryState isLoading={list.isLoading} error={list.error}>
         <TableCard minWidth={560} empty={list.items.length === 0 && t('part.none')}>
@@ -46,8 +63,8 @@ export function PartsPage() {
               <Table.Th>{t('part.sku')}</Table.Th>
               <Table.Th>{t('part.name')}</Table.Th>
               <SortTh column="price" ta="right" {...sorting}>{t('part.price')}</SortTh>
-              <SortTh column="cost" ta="right" {...sorting}>{t('part.cost')}</SortTh>
-              <Table.Th ta="right">{t('part.inStock')}</Table.Th>
+              {keepsStock && <SortTh column="cost" ta="right" {...sorting}>{t('part.cost')}</SortTh>}
+              {keepsStock && <Table.Th ta="right">{t('part.inStock')}</Table.Th>}
               {canEdit && <Table.Th />}
             </Table.Tr>
           </Table.Thead>
@@ -57,11 +74,16 @@ export function PartsPage() {
                 <Table.Td ff="monospace">{p.sku}</Table.Td>
                 <TextCell>{p.name}</TextCell>
                 <Table.Td ta="right">{formatMoney(p.priceCents)}</Table.Td>
-                <Table.Td ta="right" c="dimmed">{formatMoney(p.costCents)}</Table.Td>
-                <Table.Td ta="right"><StockLevel part={p} /></Table.Td>
+                {keepsStock && <Table.Td ta="right" c="dimmed">{formatMoney(p.costCents)}</Table.Td>}
+                {keepsStock && <Table.Td ta="right"><StockLevel part={p} /></Table.Td>}
                 {canEdit && (
-                  <Table.Td w={40}>
-                    <StockMenu onPick={(kind) => setStockAction({ part: p, kind })} />
+                  <Table.Td w={80}>
+                    <Group gap={4} wrap="nowrap" justify="flex-end">
+                      <ActionIcon variant="subtle" onClick={() => setEditing(p)} aria-label={t('common.edit')}>
+                        <IconPencil size={16} />
+                      </ActionIcon>
+                      {keepsStock && <StockMenu onPick={(kind) => setStockAction({ part: p, kind })} />}
+                    </Group>
                   </Table.Td>
                 )}
               </Table.Tr>
@@ -70,7 +92,7 @@ export function PartsPage() {
         </TableCard>
         <LoadMore {...list} />
       </QueryState>
-      <NewPartModal key={String(newOpen)} opened={newOpen} onClose={newModal.close} />
+      {editing && <PartModal part={editing === 'new' ? null : editing} keepsStock={keepsStock} onClose={() => setEditing(null)} />}
       {stockAction && <StockModal key={stockAction.part.id + stockAction.kind} action={stockAction} onClose={() => setStockAction(null)} />}
     </>
   );
@@ -98,39 +120,46 @@ function StockMenu({ onPick }: { onPick: (kind: StockAction['kind']) => void }) 
   );
 }
 
-function NewPartModal({ opened, onClose }: { opened: boolean; onClose: () => void }) {
+/** Adds a part to the catalogue, or edits one. Cost and the reorder level only matter where the shop keeps stock. */
+function PartModal({ part, keepsStock, onClose }: { part: Part | null; keepsStock: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [sku, setSku] = useState('');
-  const [name, setName] = useState('');
-  const [cost, setCost] = useState<number | string>('');
-  const [price, setPrice] = useState<number | string>('');
-  const [reorderLevel, setReorderLevel] = useState<number | string>(0);
+  const [sku, setSku] = useState(part?.sku ?? '');
+  const [name, setName] = useState(part?.name ?? '');
+  const [cost, setCost] = useState<number | string>(part ? part.costCents / 100 : '');
+  const [price, setPrice] = useState<number | string>(part ? part.priceCents / 100 : '');
+  const [reorderLevel, setReorderLevel] = useState<number | string>(part?.reorderLevel ?? 0);
 
-  const create = useMutation({
-    mutationFn: () =>
-      api.post('/parts', { sku, name, costCents: toCents(Number(cost)), priceCents: toCents(Number(price)), reorderLevel: Number(reorderLevel) }),
+  const save = useMutation({
+    mutationFn: () => {
+      const fields = { sku, name, priceCents: toCents(Number(price)) };
+      const stockFields = { costCents: toCents(Number(cost)), reorderLevel: Number(reorderLevel) };
+      if (part) return api.patch(`/parts/${part.id}`, { ...fields, ...(keepsStock && stockFields) });
+      return api.post('/parts', { ...fields, ...(keepsStock ? stockFields : { costCents: 0 }) });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/parts'] });
-      showSuccess(t('part.created'));
+      showSuccess(part ? t('part.saved') : keepsStock ? t('part.created') : t('part.createdNoStock'));
       onClose();
     },
     onError: showError,
   });
 
   return (
-    <Modal opened={opened} onClose={onClose} title={t('part.new')}>
-      <Form onSubmit={() => create.mutate()}>
+    <Modal opened onClose={onClose} title={part ? t('part.edit') : t('part.new')}>
+      <Form onSubmit={() => save.mutate()}>
         <Stack>
           <TextInput label={t('part.sku')} required value={sku} onChange={(e) => setSku(e.currentTarget.value)} />
           <TextInput label={t('part.name')} required value={name} onChange={(e) => setName(e.currentTarget.value)} />
           <Group grow>
-            <NumberInput label={t('part.costEur')} required min={0} decimalScale={2} value={cost} onChange={setCost} />
+            {keepsStock && <NumberInput label={t('part.costEur')} required min={0} decimalScale={2} value={cost} onChange={setCost} />}
             <NumberInput label={t('part.priceEur')} required min={0} decimalScale={2} value={price} onChange={setPrice} />
           </Group>
-          <NumberInput label={t('part.reorderLevel')} description={t('part.reorderHint')} min={0} value={reorderLevel} onChange={setReorderLevel} />
-          <Button type="submit" loading={create.isPending}>
-            {t('common.create')}
+          {keepsStock && (
+            <NumberInput label={t('part.reorderLevel')} description={t('part.reorderHint')} min={0} value={reorderLevel} onChange={setReorderLevel} />
+          )}
+          <Button type="submit" loading={save.isPending}>
+            {part ? t('common.save') : t('common.create')}
           </Button>
         </Stack>
       </Form>
