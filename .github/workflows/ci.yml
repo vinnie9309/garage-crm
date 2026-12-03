@@ -72,17 +72,16 @@ jobs:
       - name: Integration tests (Testcontainers)
         run: npm test
 
-      - name: Docker image builds, migrates, passes its health check and serves the frontend
+      - name: Docker image builds, migrates, passes its health check and allows the web app (CORS)
         run: |
-          # The image also builds apps/web, so the context is the repository root.
           docker build -f Dockerfile -t garage-api ../..
           docker run --rm --network host -e MIGRATION_DATABASE_URL garage-api npm run migrate:prod
-          docker run -d --name api --network host -e DATABASE_URL -e JWT_SECRET garage-api
+          docker run -d --name api --network host -e DATABASE_URL -e JWT_SECRET -e CORS_ORIGINS=https://app.example.com garage-api
           for _ in $(seq 1 30); do
             if curl -fs localhost:3000/api/v1/health; then
-              # The frontend, and a deep link that React Router handles
-              curl -fs localhost:3000/ | grep -q '<div id="root">'
-              curl -fs localhost:3000/work-orders/123 | grep -q '<div id="root">'
+              curl -fsi -X OPTIONS localhost:3000/api/v1/auth/login \
+                -H 'Origin: https://app.example.com' -H 'Access-Control-Request-Method: POST' \
+                | grep -qi '^access-control-allow-origin: https://app.example.com'
               exit 0
             fi
             sleep 1
@@ -106,3 +105,24 @@ jobs:
       - name: Type-check and build
         run: npm run build
       - run: npm run lint
+
+      - name: Docker image builds and serves the app, deep links and cache headers
+        run: |
+          docker build -f Dockerfile --build-arg VITE_API_URL=https://api.example.com -t garage-web ../..
+          docker run -d --name web -p 8080:8080 garage-web
+          for _ in $(seq 1 30); do
+            if curl -fs localhost:8080/ -o /dev/null; then
+              # A deep link that React Router handles, never cached
+              curl -fsi localhost:8080/work-orders/123 > page.txt
+              grep -q '<div id="root">' page.txt
+              grep -qi '^cache-control: no-cache' page.txt
+              # The browser may call the API's address
+              grep -qi "^content-security-policy:.*connect-src 'self' https://api.example.com" page.txt
+              # A missing script is a 404, not the app
+              test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/assets/missing.js)" = 404
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs web
+          exit 1
