@@ -41,28 +41,30 @@ export function VehiclesPage() {
       />
       <QueryState isLoading={list.isLoading} error={list.error}>
         <Card withBorder p={0}>
-          <Table highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('fields.plate')}</Table.Th>
-                <Table.Th>{t('fields.vehicle')}</Table.Th>
-                <Table.Th>{t('fields.year')}</Table.Th>
-                <Table.Th>{t('fields.vin')}</Table.Th>
-                <Table.Th ta="right">{t('fields.mileage')}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {list.items.map((v) => (
-                <Table.Tr key={v.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/vehicles/${v.id}`)}>
-                  <Table.Td fw={600}>{v.plate ?? '—'}</Table.Td>
-                  <Table.Td>{carName(v)}</Table.Td>
-                  <Table.Td>{v.year ?? '—'}</Table.Td>
-                  <Table.Td ff="monospace" fz="xs">{v.vin ?? '—'}</Table.Td>
-                  <Table.Td ta="right">{formatKm(v.mileageKm)}</Table.Td>
+          <Table.ScrollContainer minWidth={560}>
+            <Table highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{t('fields.plate')}</Table.Th>
+                  <Table.Th>{t('fields.vehicle')}</Table.Th>
+                  <Table.Th>{t('fields.year')}</Table.Th>
+                  <Table.Th>{t('fields.vin')}</Table.Th>
+                  <Table.Th ta="right">{t('fields.mileage')}</Table.Th>
                 </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+              </Table.Thead>
+              <Table.Tbody>
+                {list.items.map((v) => (
+                  <Table.Tr key={v.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/vehicles/${v.id}`)}>
+                    <Table.Td fw={600}>{v.plate ?? '—'}</Table.Td>
+                    <Table.Td>{carName(v)}</Table.Td>
+                    <Table.Td>{v.year ?? '—'}</Table.Td>
+                    <Table.Td ff="monospace" fz="xs">{v.vin ?? '—'}</Table.Td>
+                    <Table.Td ta="right">{formatKm(v.mileageKm)}</Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
           {list.items.length === 0 && (
             <Text c="dimmed" ta="center" py="lg">
               {t('vehicle.none')}

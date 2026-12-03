@@ -27,38 +27,40 @@ export function StaffPage() {
       </PageHeader>
       <QueryState isLoading={isLoading} error={error}>
         <Card withBorder p={0}>
-          <Table>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('fields.name')}</Table.Th>
-                <Table.Th>{t('fields.email')}</Table.Th>
-                <Table.Th>{t('staff.role')}</Table.Th>
-                <Table.Th>{t('fields.status')}</Table.Th>
-                <Table.Th />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {data?.map((u) => (
-                <Table.Tr key={u.id} c={u.active ? undefined : 'dimmed'}>
-                  <Table.Td fw={500}>
-                    {u.fullName} {u.id === me.id && <Text span c="dimmed" size="sm">{t('staff.you')}</Text>}
-                  </Table.Td>
-                  <Table.Td>{u.email}</Table.Td>
-                  <Table.Td>{t(`roles.${u.role}`)}</Table.Td>
-                  <Table.Td>
-                    <Badge variant="light" color={u.active ? 'green' : 'gray'}>
-                      {u.active ? t('staff.active') : t('staff.inactive')}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td w={40}>
-                    <ActionIcon variant="subtle" onClick={() => setEditing(u)} aria-label={t('common.edit')}>
-                      <IconPencil size={16} />
-                    </ActionIcon>
-                  </Table.Td>
+          <Table.ScrollContainer minWidth={500}>
+            <Table>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{t('fields.name')}</Table.Th>
+                  <Table.Th>{t('fields.email')}</Table.Th>
+                  <Table.Th>{t('staff.role')}</Table.Th>
+                  <Table.Th>{t('fields.status')}</Table.Th>
+                  <Table.Th />
                 </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+              </Table.Thead>
+              <Table.Tbody>
+                {data?.map((u) => (
+                  <Table.Tr key={u.id} c={u.active ? undefined : 'dimmed'}>
+                    <Table.Td fw={500}>
+                      {u.fullName} {u.id === me.id && <Text span c="dimmed" size="sm">{t('staff.you')}</Text>}
+                    </Table.Td>
+                    <Table.Td>{u.email}</Table.Td>
+                    <Table.Td>{t(`roles.${u.role}`)}</Table.Td>
+                    <Table.Td>
+                      <Badge variant="light" color={u.active ? 'green' : 'gray'}>
+                        {u.active ? t('staff.active') : t('staff.inactive')}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td w={40}>
+                      <ActionIcon variant="subtle" onClick={() => setEditing(u)} aria-label={t('common.edit')}>
+                        <IconPencil size={16} />
+                      </ActionIcon>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
         </Card>
       </QueryState>
       {editing === 'new' && <AddStaffModal onClose={() => setEditing(null)} />}

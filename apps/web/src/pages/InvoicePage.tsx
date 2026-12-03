@@ -115,28 +115,30 @@ function InvoiceDocument({ inv }: { inv: InvoiceDetail }) {
           {inv.vehicle.vin && <Text size="xs" ff="monospace">{inv.vehicle.vin}</Text>}
         </div>
       </Group>
-      <Table mt="lg">
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>{t('invoice.description')}</Table.Th>
-            <Table.Th ta="right">{t('invoice.qty')}</Table.Th>
-            <Table.Th ta="right">{t('invoice.unitPrice')}</Table.Th>
-            <Table.Th ta="right">{t('common.net')}</Table.Th>
-            <Table.Th ta="right">{t('common.vat')}</Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {inv.lines.map((l, i) => (
-            <Table.Tr key={i}>
-              <Table.Td>{l.description}</Table.Td>
-              <Table.Td ta="right">{l.qty}{l.kind === 'labor' ? t('invoice.hoursUnit') : ''}</Table.Td>
-              <Table.Td ta="right">{formatMoney(l.unitPriceCents)}</Table.Td>
-              <Table.Td ta="right">{formatMoney(l.netCents)}</Table.Td>
-              <Table.Td ta="right">{formatMoney(l.vatCents)} <Text span size="xs" c="dimmed">({l.vatBp / 100}%)</Text></Table.Td>
+      <Table.ScrollContainer minWidth={480} mt="lg">
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>{t('invoice.description')}</Table.Th>
+              <Table.Th ta="right">{t('invoice.qty')}</Table.Th>
+              <Table.Th ta="right">{t('invoice.unitPrice')}</Table.Th>
+              <Table.Th ta="right">{t('common.net')}</Table.Th>
+              <Table.Th ta="right">{t('common.vat')}</Table.Th>
             </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
+          </Table.Thead>
+          <Table.Tbody>
+            {inv.lines.map((l, i) => (
+              <Table.Tr key={i}>
+                <Table.Td>{l.description}</Table.Td>
+                <Table.Td ta="right">{l.qty}{l.kind === 'labor' ? t('invoice.hoursUnit') : ''}</Table.Td>
+                <Table.Td ta="right">{formatMoney(l.unitPriceCents)}</Table.Td>
+                <Table.Td ta="right">{formatMoney(l.netCents)}</Table.Td>
+                <Table.Td ta="right">{formatMoney(l.vatCents)} <Text span size="xs" c="dimmed">({l.vatBp / 100}%)</Text></Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
       <Stack gap={4} mt="lg" align="end">
         <Text>{t('common.netAmount', { amount: formatMoney(inv.subtotalCents) })}</Text>
         <Text>{t('common.vatAmount', { amount: formatMoney(inv.vatCents) })}</Text>

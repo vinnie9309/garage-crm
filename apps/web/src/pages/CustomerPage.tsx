@@ -80,17 +80,19 @@ export function CustomerPage() {
                     </Button>
                   )}
                 </Group>
-                <Table highlightOnHover>
-                  <Table.Tbody>
-                    {customer.vehicles.map((v) => (
-                      <Table.Tr key={v.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/vehicles/${v.id}`)}>
-                        <Table.Td fw={600}>{v.plate ?? '—'}</Table.Td>
-                        <Table.Td>{carName(v)}</Table.Td>
-                        <Table.Td>{v.year ?? ''}</Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
+                <Table.ScrollContainer minWidth={480}>
+                  <Table highlightOnHover>
+                    <Table.Tbody>
+                      {customer.vehicles.map((v) => (
+                        <Table.Tr key={v.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/vehicles/${v.id}`)}>
+                          <Table.Td fw={600}>{v.plate ?? '—'}</Table.Td>
+                          <Table.Td>{carName(v)}</Table.Td>
+                          <Table.Td>{v.year ?? ''}</Table.Td>
+                        </Table.Tr>
+                      ))}
+                    </Table.Tbody>
+                  </Table>
+                </Table.ScrollContainer>
                 {customer.vehicles.length === 0 && <Text c="dimmed">{t('customer.noVehicles')}</Text>}
               </Card>
             </Grid.Col>

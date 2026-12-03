@@ -45,50 +45,52 @@ export function PartsPage() {
       </Group>
       <QueryState isLoading={list.isLoading} error={list.error}>
         <Card withBorder p={0}>
-          <Table>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('part.sku')}</Table.Th>
-                <Table.Th>{t('part.name')}</Table.Th>
-                <Table.Th ta="right">{t('part.price')}</Table.Th>
-                <Table.Th ta="right">{t('part.cost')}</Table.Th>
-                <Table.Th ta="right">{t('part.inStock')}</Table.Th>
-                {can('owner', 'advisor') && <Table.Th />}
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {list.items.map((p) => (
-                <Table.Tr key={p.id}>
-                  <Table.Td ff="monospace">{p.sku}</Table.Td>
-                  <Table.Td>{p.name}</Table.Td>
-                  <Table.Td ta="right">{formatMoney(p.priceCents)}</Table.Td>
-                  <Table.Td ta="right" c="dimmed">{formatMoney(p.costCents)}</Table.Td>
-                  <Table.Td ta="right">
-                    {p.qtyOnHand <= p.reorderLevel ? (
-                      <Badge color="red" variant="light">{t('part.reorderAt', { qty: p.qtyOnHand, level: p.reorderLevel })}</Badge>
-                    ) : (
-                      p.qtyOnHand
-                    )}
-                  </Table.Td>
-                  {can('owner', 'advisor') && (
-                    <Table.Td w={40}>
-                      <Menu position="bottom-end">
-                        <Menu.Target>
-                          <Button variant="subtle" size="compact-sm" aria-label={t('part.actions')}>
-                            <IconDots size={16} />
-                          </Button>
-                        </Menu.Target>
-                        <Menu.Dropdown>
-                          <Menu.Item onClick={() => setStockAction({ part: p, kind: 'receive' })}>{t('part.receive')}</Menu.Item>
-                          <Menu.Item onClick={() => setStockAction({ part: p, kind: 'adjust' })}>{t('part.adjust')}</Menu.Item>
-                        </Menu.Dropdown>
-                      </Menu>
-                    </Table.Td>
-                  )}
+          <Table.ScrollContainer minWidth={560}>
+            <Table>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{t('part.sku')}</Table.Th>
+                  <Table.Th>{t('part.name')}</Table.Th>
+                  <Table.Th ta="right">{t('part.price')}</Table.Th>
+                  <Table.Th ta="right">{t('part.cost')}</Table.Th>
+                  <Table.Th ta="right">{t('part.inStock')}</Table.Th>
+                  {can('owner', 'advisor') && <Table.Th />}
                 </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+              </Table.Thead>
+              <Table.Tbody>
+                {list.items.map((p) => (
+                  <Table.Tr key={p.id}>
+                    <Table.Td ff="monospace">{p.sku}</Table.Td>
+                    <Table.Td>{p.name}</Table.Td>
+                    <Table.Td ta="right">{formatMoney(p.priceCents)}</Table.Td>
+                    <Table.Td ta="right" c="dimmed">{formatMoney(p.costCents)}</Table.Td>
+                    <Table.Td ta="right">
+                      {p.qtyOnHand <= p.reorderLevel ? (
+                        <Badge color="red" variant="light">{t('part.reorderAt', { qty: p.qtyOnHand, level: p.reorderLevel })}</Badge>
+                      ) : (
+                        p.qtyOnHand
+                      )}
+                    </Table.Td>
+                    {can('owner', 'advisor') && (
+                      <Table.Td w={40}>
+                        <Menu position="bottom-end">
+                          <Menu.Target>
+                            <Button variant="subtle" size="compact-sm" aria-label={t('part.actions')}>
+                              <IconDots size={16} />
+                            </Button>
+                          </Menu.Target>
+                          <Menu.Dropdown>
+                            <Menu.Item onClick={() => setStockAction({ part: p, kind: 'receive' })}>{t('part.receive')}</Menu.Item>
+                            <Menu.Item onClick={() => setStockAction({ part: p, kind: 'adjust' })}>{t('part.adjust')}</Menu.Item>
+                          </Menu.Dropdown>
+                        </Menu>
+                      </Table.Td>
+                    )}
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
           {list.items.length === 0 && (
             <Text c="dimmed" ta="center" py="lg">
               {t('part.none')}
