@@ -18,6 +18,7 @@ export async function createTestApp(overrides: Partial<Config> = {}) {
     JWT_SECRET: TEST_JWT_SECRET,
     PORT: 0,
     AUTH_RATE_LIMIT_PER_MINUTE: 1000,
+    CORS_ORIGINS: [],
     ...overrides,
   };
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })

@@ -1,5 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
+import { CONFIG, type Config } from './config';
 
 /** HTTP-level setup shared by main.ts and the tests. */
 export function configureApp(app: NestExpressApplication) {
@@ -7,5 +8,11 @@ export function configureApp(app: NestExpressApplication) {
   // the client IP, so rate limits apply per client rather than per proxy.
   app.set('trust proxy', 1);
   app.use(helmet()); // security headers; also removes X-Powered-By
+  // The web app is deployed apart from the API, on its own address, so browsers
+  // need CORS to call it. Logins use Bearer tokens, not cookies, so no credentials.
+  const { CORS_ORIGINS } = app.get<Config>(CONFIG);
+  if (CORS_ORIGINS.length > 0) {
+    app.enableCors({ origin: CORS_ORIGINS, allowedHeaders: ['Content-Type', 'Authorization'], maxAge: 600 });
+  }
   app.setGlobalPrefix('api/v1');
 }

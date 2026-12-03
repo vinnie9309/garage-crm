@@ -13,6 +13,13 @@
 
 const REFRESH_KEY = 'garage-crm.refreshToken';
 
+/**
+ * The API's address. The web app is deployed apart from the API, so the
+ * production build sets VITE_API_URL; in development it's empty and Vite's dev
+ * server passes /api on to the API.
+ */
+const API = `${import.meta.env.VITE_API_URL ?? ''}/api/v1`;
+
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
 const sessionEndedListeners = new Set<() => void>();
@@ -64,7 +71,7 @@ export function refreshSession(): Promise<boolean> {
   refreshing ??= (async () => {
     const refreshToken = localStorage.getItem(REFRESH_KEY);
     if (!refreshToken) return false;
-    const res = await fetch('/api/v1/auth/refresh', {
+    const res = await fetch(`${API}/auth/refresh`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken }),
@@ -83,7 +90,7 @@ export function refreshSession(): Promise<boolean> {
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const send = () =>
-    fetch(`/api/v1${path}`, {
+    fetch(`${API}${path}`, {
       method,
       headers: {
         ...(body !== undefined && { 'Content-Type': 'application/json' }),

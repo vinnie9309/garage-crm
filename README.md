@@ -51,12 +51,15 @@ Demo users (password `password123`): `owner@lozenets.test`, `advisor1@lozenets.t
 | `npm run build` / `start:prod` | Compile to `dist/` / run the compiled app |
 | `npm run migrate:prod` | Apply migrations from compiled JS (the release step in production) |
 
-## Docker image
+## Docker images
 
-One image holds the API and the built frontend; the API serves the frontend at `/`. Build it from the repository root:
+The API and the web app are separate images and deploy separately. Build both from the repository root:
 
 ```bash
 docker build -f apps/api/Dockerfile -t garage-api .
-docker run --rm -e DATABASE_URL=... garage-api npm run migrate:prod   # release step
-docker run -p 3000:3000 -e DATABASE_URL=... garage-api                # app
+docker run --rm -e MIGRATION_DATABASE_URL=... garage-api npm run migrate:prod   # release step
+docker run -p 3000:3000 -e DATABASE_URL=... -e JWT_SECRET=... -e CORS_ORIGINS=http://localhost:8080 garage-api
+
+docker build -f apps/web/Dockerfile --build-arg VITE_API_URL=http://localhost:3000 -t garage-web .
+docker run -p 8080:8080 garage-web                                             # http://localhost:8080
 ```
