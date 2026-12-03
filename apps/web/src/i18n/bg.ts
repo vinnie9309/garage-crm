@@ -31,6 +31,14 @@ export const bg = {
     vatAmount: 'ДДС: {{amount}}',
     totalAmount: 'Сума за плащане: {{amount}}',
   },
+  form: {
+    required: 'Попълнете това поле',
+    email: 'Въведете валиден имейл',
+    tooShort: 'Поне {{n}} знака',
+    min: 'Най-малко {{n}}',
+    max: 'Най-много {{n}}',
+    invalid: 'Невалидна стойност',
+  },
   nav: {
     board: 'Текущи ремонти',
     appointments: 'Записани часове',

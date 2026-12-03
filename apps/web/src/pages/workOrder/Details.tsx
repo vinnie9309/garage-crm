@@ -1,4 +1,4 @@
-import { Anchor, Button, Card, Divider, Group, NumberInput, Stack, Text, Textarea } from '@mantine/core';
+import { Anchor, Button, Card, Divider, Group, Stack, Text } from '@mantine/core';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { api } from '../../api/client';
 import type { WorkOrderDetail } from '../../api/types';
 import { Field, InfoField } from '../../components/common';
+import { NumberInput, Textarea } from '../../components/inputs';
 import { showSuccess } from '../../lib/errors';
 import { carLabel, formatDateTime, formatKm } from '../../lib/format';
 import { useCan } from '../../stores/auth';

@@ -9,19 +9,21 @@ import {
   Loader,
   SegmentedControl,
   Text,
-  TextInput,
   type TextInputProps,
   Title,
   useComputedColorScheme,
   useMantineColorScheme,
 } from '@mantine/core';
 import { IconDots, IconMoon, IconPencil, IconPlus, IconSearch, IconSun, IconTrash } from '@tabler/icons-react';
-import type { ComponentPropsWithRef, CSSProperties, FormEvent, ReactNode } from 'react';
+import { type ComponentPropsWithRef, type CSSProperties, type FormEvent, type ReactNode, type SyntheticEvent, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/client';
 import type { AppointmentStatus, InvoiceStatus, PartOrderStatus, WorkOrderStatus } from '../api/types';
 import { LANGUAGES } from '../i18n';
+import { fieldProblem } from '../lib/fieldErrors';
 import { STATUS_COLORS } from '../lib/format';
+import { hasFieldError, setFieldError } from '../stores/formErrors';
+import { TextInput } from './inputs';
 
 /** The CaRM wordmark, always set in Unbounded. */
 export function Wordmark({ order }: { order: 2 | 4 }) {
@@ -135,13 +137,46 @@ export function MoreButton(props: ActionIconProps & ComponentPropsWithRef<'butto
   );
 }
 
-/** A form that runs `onSubmit` without reloading the page. */
+type Field = HTMLInputElement | HTMLTextAreaElement;
+const isField = (el: unknown): el is Field => (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && el.id !== '';
+const fieldsOf = (form: HTMLFormElement) => Array.from(form.elements).filter(isField);
+
+/**
+ * A form that runs `onSubmit` without reloading the page. It checks its fields'
+ * rules (required, email, minimum length) itself: a field that fails says why in
+ * red under it, instead of in the browser's bubble, until it is fixed.
+ */
 export function Form({ onSubmit, children }: { onSubmit: () => void; children: ReactNode }) {
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    onSubmit();
+  const { t } = useTranslation();
+  const ref = useRef<HTMLFormElement>(null);
+
+  const show = (field: Field) => {
+    const problem = fieldProblem(field);
+    setFieldError(field.id, problem && t(problem.key, 'values' in problem ? problem.values : {}));
   };
-  return <form onSubmit={submit}>{children}</form>;
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fields = fieldsOf(e.currentTarget);
+    fields.forEach(show);
+    const wrong = fields.find((f) => !f.validity.valid);
+    if (wrong) wrong.focus();
+    else onSubmit();
+  };
+  // A field showing a message is checked again as it is edited, so the message goes once it is fixed.
+  const recheck = (e: SyntheticEvent) => {
+    if (isField(e.target) && hasFieldError(e.target.id)) show(e.target);
+  };
+  // The messages go with the form.
+  useEffect(() => {
+    const form = ref.current!;
+    return () => fieldsOf(form).forEach((f) => setFieldError(f.id, undefined));
+  }, []);
+
+  return (
+    <form ref={ref} noValidate onSubmit={submit} onInput={recheck} onBlur={recheck}>
+      {children}
+    </form>
+  );
 }
 
 /** Search box with a magnifier icon. */

@@ -1,4 +1,4 @@
-import { Anchor, Badge, Button, Group, Modal, NumberInput, SegmentedControl, Select, Stack, Table, Tabs, Text, TextInput } from '@mantine/core';
+import { Anchor, Badge, Button, Group, Modal, SegmentedControl, Stack, Table, Tabs, Text } from '@mantine/core';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { api, query } from '../api/client';
 import type { PartOrder, WorkOrderStatus } from '../api/types';
 import { AddButton, Form, PageHeader, QueryState, RemoveButton } from '../components/common';
+import { NumberInput, Select, TextInput } from '../components/inputs';
 import { ExpectedDateInput, OrderButton, OrderDetails, OrderFormRow, PartName, ReceivedButton, SupplierInput } from '../components/partOrders';
 import { SortTh, TableCard, TextCell } from '../components/tables';
 import { confirmDanger } from '../lib/confirm';

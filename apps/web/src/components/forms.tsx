@@ -1,4 +1,4 @@
-import { Anchor, Button, Group, Modal, NumberInput, SegmentedControl, Stack, Textarea, TextInput } from '@mantine/core';
+import { Anchor, Button, Group, Modal, SegmentedControl, Stack } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import type { Customer, Vehicle, WorkOrder } from '../api/types';
+import { NumberInput, TextInput, Textarea } from './inputs';
 import { showError, showSuccess } from '../lib/errors';
 import { useFields } from '../lib/useFields';
 import { Form } from './common';

@@ -1,4 +1,4 @@
-import { ActionIcon, Badge, Button, Group, Modal, PasswordInput, Select, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Badge, Button, Group, Modal, Stack, Switch, Table, Text } from '@mantine/core';
 import { IconPencil } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api/client';
 import type { Role, User } from '../api/types';
 import { AddButton, Form, PageHeader, QueryState, RemoveButton } from '../components/common';
+import { PasswordInput, Select, TextInput } from '../components/inputs';
 import { TableCard } from '../components/tables';
 import { confirmDanger } from '../lib/confirm';
 import { showError, showSuccess } from '../lib/errors';

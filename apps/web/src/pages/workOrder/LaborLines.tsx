@@ -1,10 +1,11 @@
-import { Button, Card, Group, NumberInput, Table, TextInput, Title } from '@mantine/core';
+import { Button, Card, Group, Table, Title } from '@mantine/core';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
 import type { WorkOrderDetail } from '../../api/types';
 import { Form, RemoveButton } from '../../components/common';
+import { NumberInput, TextInput } from '../../components/inputs';
 import { MechanicPicker, useStaff } from '../../components/pickers';
 import { ScrollTable, TextCell } from '../../components/tables';
 import { confirmDanger } from '../../lib/confirm';

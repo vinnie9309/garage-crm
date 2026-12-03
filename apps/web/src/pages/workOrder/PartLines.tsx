@@ -1,10 +1,11 @@
-import { Button, Card, Group, NumberInput, SegmentedControl, Table, Text, TextInput, Title } from '@mantine/core';
+import { Button, Card, Group, SegmentedControl, Table, Text, Title } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
 import type { WorkOrderDetail } from '../../api/types';
 import { Form, RemoveButton } from '../../components/common';
+import { NumberInput, TextInput } from '../../components/inputs';
 import { ExpectedDateInput, OrderButton, OrderFormRow, OrderStatus, PartName, ReceivedButton, SupplierInput } from '../../components/partOrders';
 import { PartNameInput, PartPicker } from '../../components/pickers';
 import { ScrollTable, TextCell } from '../../components/tables';

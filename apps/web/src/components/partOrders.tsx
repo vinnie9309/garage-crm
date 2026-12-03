@@ -1,10 +1,11 @@
-import { Autocomplete, type AutocompleteProps, Button, Group, Stack, Table, Text } from '@mantine/core';
-import { DateInput, type DateInputProps } from '@mantine/dates';
+import { type AutocompleteProps, Button, Group, Stack, Table, Text } from '@mantine/core';
+import type { DateInputProps } from '@mantine/dates';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import type { PartLine, PartOrderStatus } from '../api/types';
+import { Autocomplete, DateInput } from './inputs';
 import { showError } from '../lib/errors';
 import { formatDate, isPast } from '../lib/format';
 import { Form, StatusBadge } from './common';
