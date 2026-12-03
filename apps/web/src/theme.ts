@@ -2,6 +2,8 @@ import {
   type CSSVariablesResolver,
   createTheme,
   defaultVariantColorsResolver,
+  Input,
+  InputWrapper,
   type MantineColorsTuple,
   Modal,
   Table,
@@ -46,6 +48,14 @@ export const theme = createTheme({
     // Table cells stay on one line, and a table too wide for the screen scrolls sideways.
     // Free text (a job, a part, a complaint) goes in a TextCell, which wraps between words.
     Table: Table.extend({ styles: { th: { whiteSpace: 'nowrap' }, td: { whiteSpace: 'nowrap' } } }),
+    // A field's error sits in the gap under it, so showing one never moves the rest of the form.
+    Input: Input.extend({ styles: { wrapper: { marginBottom: 0 } } }),
+    InputWrapper: InputWrapper.extend({
+      styles: {
+        root: { position: 'relative' },
+        error: { position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+      },
+    }),
   },
 });
 

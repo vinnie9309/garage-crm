@@ -1,10 +1,11 @@
-import { Alert, Anchor, Button, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Anchor, Button, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router';
 import { ApiError } from '../api/client';
 import { AuthCard } from '../components/AuthCard';
 import { Form } from '../components/common';
+import { PasswordInput, TextInput } from '../components/inputs';
 import { errorMessage } from '../lib/errors';
 import { useFields } from '../lib/useFields';
 import { registerShop, useAuthStore } from '../stores/auth';

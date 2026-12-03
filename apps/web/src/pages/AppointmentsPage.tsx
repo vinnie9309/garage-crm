@@ -1,5 +1,4 @@
-import { ActionIcon, Anchor, Button, Card, Group, Menu, Modal, NumberInput, Select, SimpleGrid, Stack, Text, Textarea, Title } from '@mantine/core';
-import { DateInput, TimeInput } from '@mantine/dates';
+import { ActionIcon, Anchor, Button, Card, Group, Menu, Modal, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -10,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { api, query } from '../api/client';
 import type { AppointmentListItem, AppointmentStatus } from '../api/types';
 import { AddButton, Form, MoreButton, PageHeader, QueryState, StatusBadge } from '../components/common';
+import { DateInput, NumberInput, Select, Textarea, TimeInput } from '../components/inputs';
 import { MechanicPicker, useStaff, VehiclePicker } from '../components/pickers';
 import { mondayOf, startingOn, workDays } from '../lib/appointments';
 import { confirmDanger } from '../lib/confirm';

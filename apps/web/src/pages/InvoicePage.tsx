@@ -1,4 +1,4 @@
-import { Anchor, Button, Card, Divider, Grid, Group, NumberInput, Select, Stack, Text, Title } from '@mantine/core';
+import { Anchor, Button, Card, Divider, Grid, Group, Stack, Text, Title } from '@mantine/core';
 import { IconPrinter } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -8,6 +8,7 @@ import { api } from '../api/client';
 import type { InvoiceDetail, PaymentMethod } from '../api/types';
 import { Field, Form, PageHeader, QueryState, StatusBadge } from '../components/common';
 import { DocumentLinesTable, DocumentTotals, Party } from '../components/documents';
+import { NumberInput, Select } from '../components/inputs';
 import { invoiceLines } from '../lib/documents';
 import { confirmDanger } from '../lib/confirm';
 import { showError, showSuccess } from '../lib/errors';

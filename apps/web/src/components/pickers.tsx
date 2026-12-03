@@ -1,10 +1,11 @@
-import { Autocomplete, type AutocompleteProps, Select, type SelectProps, Text } from '@mantine/core';
+import { type AutocompleteProps, type SelectProps, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, query } from '../api/client';
 import type { Customer, Page, Part, PartSuggestion, User, Vehicle } from '../api/types';
+import { Autocomplete, Select } from './inputs';
 import { carLabel, formatMoney } from '../lib/format';
 import { useCan } from '../stores/auth';
 

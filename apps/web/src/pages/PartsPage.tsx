@@ -1,4 +1,4 @@
-import { ActionIcon, Badge, Button, Group, Menu, Modal, NumberInput, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Badge, Button, Group, Menu, Modal, Stack, Switch, Table, Text } from '@mantine/core';
 import { IconPencil } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -6,6 +6,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import type { Part } from '../api/types';
 import { AddButton, Form, LoadMore, MoreButton, PageHeader, QueryState, SearchInput } from '../components/common';
+import { NumberInput, TextInput } from '../components/inputs';
 import { SortTh, TableCard, TextCell } from '../components/tables';
 import { showError, showSuccess } from '../lib/errors';
 import { formatMoney, toCents } from '../lib/format';

@@ -1,4 +1,4 @@
-import { Button, Modal, Stack, TextInput } from '@mantine/core';
+import { Button, Modal, Stack } from '@mantine/core';
 import { IconArrowBackUp, IconPrinter } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -7,6 +7,7 @@ import { Link, useNavigate } from 'react-router';
 import { api, query } from '../../api/client';
 import type { Invoice, InvoiceDetail, Page, WorkOrderAction, WorkOrderDetail } from '../../api/types';
 import { Form } from '../../components/common';
+import { TextInput } from '../../components/inputs';
 import { confirmDanger } from '../../lib/confirm';
 import { showSuccess } from '../../lib/errors';
 import { arrangeActions, type FlowAction } from '../../lib/workOrderFlow';

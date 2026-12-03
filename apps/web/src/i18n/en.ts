@@ -33,6 +33,14 @@ export const en: typeof bg = {
     vatAmount: 'VAT: {{amount}}',
     totalAmount: 'Total: {{amount}}',
   },
+  form: {
+    required: 'Fill in this field',
+    email: 'Enter a valid email',
+    tooShort: 'At least {{n}} characters',
+    min: 'At least {{n}}',
+    max: 'At most {{n}}',
+    invalid: 'Invalid value',
+  },
   nav: {
     board: 'Current jobs',
     appointments: 'Appointments',

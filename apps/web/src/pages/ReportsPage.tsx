@@ -1,12 +1,12 @@
 import { BarChart } from '@mantine/charts';
 import { Card, Grid, Group, ScrollArea, Table, Text, Title } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { api, query } from '../api/client';
 import { PageHeader, QueryState } from '../components/common';
+import { DateInput } from '../components/inputs';
 import { ScrollTable, SortTh, TextCell } from '../components/tables';
 import { formatMoney } from '../lib/format';
 import { monthsInRange } from '../lib/reports';
