@@ -1,7 +1,7 @@
 import { ActionIcon, Button, Card, Group, Menu, Modal, NumberInput, SimpleGrid, Stack, Text, Textarea, Title } from '@mantine/core';
 import { DateInput, TimeInput } from '@mantine/dates';
 import { useDisclosure } from '@mantine/hooks';
-import { IconChevronLeft, IconChevronRight, IconDots, IconPlus } from '@tabler/icons-react';
+import { IconChevronLeft, IconChevronRight, IconDots } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
@@ -9,24 +9,20 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { api, query } from '../api/client';
 import type { AppointmentListItem } from '../api/types';
-import { useAuth } from '../auth/AuthContext';
-import { PageHeader, QueryState, StatusBadge } from '../components/common';
+import { AddButton, Form, PageHeader, QueryState, StatusBadge } from '../components/common';
 import { MechanicPicker, useStaff, VehiclePicker } from '../components/pickers';
+import { mondayOf, startingOn, workDays } from '../lib/appointments';
 import { showError, showSuccess } from '../lib/errors';
 import { carLabel, formatDate, formatTime } from '../lib/format';
-
-/** Monday of the week containing `d` (dayjs weeks start on Sunday). */
-const mondayOf = (d: Dayjs) => d.startOf('day').subtract((d.day() + 6) % 7, 'day');
+import { useCan } from '../stores/auth';
 
 /** A week of appointments, Monday to Saturday. Mechanics see only their own (the API filters). */
 export function AppointmentsPage() {
   const { t } = useTranslation();
-  const { can } = useAuth();
-  const { nameOf } = useStaff();
+  const can = useCan();
   const queryClient = useQueryClient();
   const [weekStart, setWeekStart] = useState(() => mondayOf(dayjs()));
   const [newOpen, newModal] = useDisclosure();
-  const days = Array.from({ length: 6 }, (_, i) => weekStart.add(i, 'day'));
 
   const from = weekStart.toISOString();
   const to = weekStart.add(7, 'day').toISOString();
@@ -44,68 +40,94 @@ export function AppointmentsPage() {
   return (
     <>
       <PageHeader title={t('appointment.title')}>
-        <ActionIcon variant="default" size="lg" onClick={() => setWeekStart(weekStart.subtract(7, 'day'))} aria-label={t('appointment.prevWeek')}>
-          <IconChevronLeft size={18} />
-        </ActionIcon>
-        <Button variant="default" onClick={() => setWeekStart(mondayOf(dayjs()))}>
-          {t('appointment.thisWeek')}
-        </Button>
-        <ActionIcon variant="default" size="lg" onClick={() => setWeekStart(weekStart.add(7, 'day'))} aria-label={t('appointment.nextWeek')}>
-          <IconChevronRight size={18} />
-        </ActionIcon>
-        {can('owner', 'advisor') && (
-          <Button leftSection={<IconPlus size={16} />} onClick={newModal.open}>
-            {t('appointment.book')}
-          </Button>
-        )}
+        <WeekNav onChange={setWeekStart} weekStart={weekStart} />
+        {can('owner', 'advisor') && <AddButton onClick={newModal.open}>{t('appointment.book')}</AddButton>}
       </PageHeader>
       <Text c="dimmed" mb="md">
         {formatDate(weekStart.toISOString())} – {formatDate(weekStart.add(5, 'day').toISOString())}
       </Text>
       <QueryState isLoading={isLoading} error={error}>
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3, xl: 6 }} spacing="sm">
-          {days.map((day) => {
-            const items = (data?.items ?? []).filter((a) => dayjs(a.startsAt).isSame(day, 'day'));
-            const isToday = day.isSame(dayjs(), 'day');
-            return (
-              <Card key={day.toISOString()} withBorder p="sm" bg={isToday ? 'indigo.0' : 'gray.0'}>
-                <Title order={6} mb="xs">{day.format('ddd D MMM')}</Title>
-                <Stack gap="xs">
-                  {items.map((a) => (
-                    <Card key={a.id} withBorder p="xs" opacity={a.status === 'cancelled' ? 0.5 : 1}>
-                      <Group justify="space-between" gap={4} wrap="nowrap">
-                        <Text size="sm" fw={600}>{formatTime(a.startsAt)}–{formatTime(a.endsAt)}</Text>
-                        {can('owner', 'advisor') && a.status === 'booked' && (
-                          <Menu position="bottom-end">
-                            <Menu.Target>
-                              <ActionIcon variant="subtle" size="sm" aria-label={t('appointment.actions')}>
-                                <IconDots size={14} />
-                              </ActionIcon>
-                            </Menu.Target>
-                            <Menu.Dropdown>
-                              <Menu.Item onClick={() => setStatus.mutate({ id: a.id, status: 'done' })}>{t('appointment.markDone')}</Menu.Item>
-                              <Menu.Item color="red" onClick={() => setStatus.mutate({ id: a.id, status: 'cancelled' })}>{t('appointment.cancel')}</Menu.Item>
-                            </Menu.Dropdown>
-                          </Menu>
-                        )}
-                      </Group>
-                      <Text size="sm" component={Link} to={`/vehicles/${a.vehicle.id}`}>
-                        {carLabel(a.vehicle)}
-                      </Text>
-                      {can('owner', 'advisor') && <Text size="xs" c="dimmed">{nameOf(a.mechanicId)}</Text>}
-                      {a.note && <Text size="xs" lineClamp={2}>{a.note}</Text>}
-                      {a.status !== 'booked' && <StatusBadge kind="appointment" status={a.status} />}
-                    </Card>
-                  ))}
-                  {items.length === 0 && <Text size="xs" c="dimmed">{t('appointment.free')}</Text>}
-                </Stack>
-              </Card>
-            );
-          })}
+          {workDays(weekStart).map((day) => (
+            <DayColumn key={day.toISOString()} day={day} items={startingOn(data?.items ?? [], day)} onStatus={(id, status) => setStatus.mutate({ id, status })} />
+          ))}
         </SimpleGrid>
       </QueryState>
       <BookModal key={String(newOpen)} opened={newOpen} onClose={newModal.close} />
     </>
+  );
+}
+
+/** Previous week, this week, next week. */
+function WeekNav({ weekStart, onChange }: { weekStart: Dayjs; onChange: (monday: Dayjs) => void }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <ActionIcon variant="default" size="lg" onClick={() => onChange(weekStart.subtract(7, 'day'))} aria-label={t('appointment.prevWeek')}>
+        <IconChevronLeft size={18} />
+      </ActionIcon>
+      <Button variant="default" onClick={() => onChange(mondayOf(dayjs()))}>
+        {t('appointment.thisWeek')}
+      </Button>
+      <ActionIcon variant="default" size="lg" onClick={() => onChange(weekStart.add(7, 'day'))} aria-label={t('appointment.nextWeek')}>
+        <IconChevronRight size={18} />
+      </ActionIcon>
+    </>
+  );
+}
+
+type OnStatus = (id: string, status: 'done' | 'cancelled') => void;
+
+function DayColumn({ day, items, onStatus }: { day: Dayjs; items: AppointmentListItem[]; onStatus: OnStatus }) {
+  const { t } = useTranslation();
+  const isToday = day.isSame(dayjs(), 'day');
+  return (
+    <Card withBorder p="sm" bg={isToday ? 'indigo.0' : 'gray.0'}>
+      <Title order={6} mb="xs">{day.format('ddd D MMM')}</Title>
+      <Stack gap="xs">
+        {items.map((a) => (
+          <AppointmentCard key={a.id} appointment={a} onStatus={onStatus} />
+        ))}
+        {items.length === 0 && <Text size="xs" c="dimmed">{t('appointment.free')}</Text>}
+      </Stack>
+    </Card>
+  );
+}
+
+function AppointmentCard({ appointment: a, onStatus }: { appointment: AppointmentListItem; onStatus: OnStatus }) {
+  const can = useCan();
+  const { nameOf } = useStaff();
+  const staffView = can('owner', 'advisor');
+  return (
+    <Card withBorder p="xs" opacity={a.status === 'cancelled' ? 0.5 : 1}>
+      <Group justify="space-between" gap={4} wrap="nowrap">
+        <Text size="sm" fw={600}>{formatTime(a.startsAt)}–{formatTime(a.endsAt)}</Text>
+        {staffView && a.status === 'booked' && <AppointmentMenu onStatus={(status) => onStatus(a.id, status)} />}
+      </Group>
+      <Text size="sm" component={Link} to={`/vehicles/${a.vehicle.id}`}>
+        {carLabel(a.vehicle)}
+      </Text>
+      {staffView && <Text size="xs" c="dimmed">{nameOf(a.mechanicId)}</Text>}
+      {a.note && <Text size="xs" lineClamp={2}>{a.note}</Text>}
+      {a.status !== 'booked' && <StatusBadge kind="appointment" status={a.status} />}
+    </Card>
+  );
+}
+
+function AppointmentMenu({ onStatus }: { onStatus: (status: 'done' | 'cancelled') => void }) {
+  const { t } = useTranslation();
+  return (
+    <Menu position="bottom-end">
+      <Menu.Target>
+        <ActionIcon variant="subtle" size="sm" aria-label={t('appointment.actions')}>
+          <IconDots size={14} />
+        </ActionIcon>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item onClick={() => onStatus('done')}>{t('appointment.markDone')}</Menu.Item>
+        <Menu.Item color="red" onClick={() => onStatus('cancelled')}>{t('appointment.cancel')}</Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
   );
 }
 
@@ -141,12 +163,7 @@ function BookModal({ opened, onClose }: { opened: boolean; onClose: () => void }
 
   return (
     <Modal opened={opened} onClose={onClose} title={t('appointment.bookTitle')}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          book.mutate();
-        }}
-      >
+      <Form onSubmit={() => book.mutate()}>
         <Stack>
           <VehiclePicker value={vehicleId} onChange={setVehicleId} required />
           <MechanicPicker value={mechanicId} onChange={setMechanicId} required />
@@ -160,7 +177,7 @@ function BookModal({ opened, onClose }: { opened: boolean; onClose: () => void }
             {t('appointment.book')}
           </Button>
         </Stack>
-      </form>
+      </Form>
     </Modal>
   );
 }

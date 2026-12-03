@@ -14,30 +14,30 @@ import './i18n';
 import { Center, createTheme, Loader, MantineProvider } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
 import { Notifications } from '@mantine/notifications';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useTranslation } from 'react-i18next';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router';
-import { ApiError } from './api/client';
-import { AuthProvider, useAuth } from './auth/AuthContext';
 import { Layout } from './components/Layout';
+import { queryClient } from './lib/queryClient';
 import { AppointmentsPage } from './pages/AppointmentsPage';
 import { BoardPage } from './pages/BoardPage';
 import { CustomerPage } from './pages/CustomerPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { InvoicePage } from './pages/InvoicePage';
-import { PartOrdersPage } from './pages/PartOrdersPage';
-import { OfferPage } from './pages/OfferPage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { LoginPage } from './pages/LoginPage';
+import { OfferPage } from './pages/OfferPage';
+import { PartOrdersPage } from './pages/PartOrdersPage';
 import { PartsPage } from './pages/PartsPage';
 import { RegisterPage } from './pages/RegisterPage';
-import { StaffPage } from './pages/StaffPage';
 import { ReportsPage } from './pages/ReportsPage';
+import { StaffPage } from './pages/StaffPage';
 import { VehiclePage } from './pages/VehiclePage';
 import { VehiclesPage } from './pages/VehiclesPage';
-import { WorkOrderPage } from './pages/WorkOrderPage';
+import { WorkOrderPage } from './pages/workOrder/WorkOrderPage';
+import { initAuth, useAuthStore } from './stores/auth';
 
 // Subtle corners everywhere: 2–5px. Badges and pills use 'xl', so they stay at 5px too.
 const theme = createTheme({
@@ -48,19 +48,9 @@ const theme = createTheme({
   headings: { fontFamily: 'Onest, system-ui, sans-serif' },
 });
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 30_000,
-      // Retrying a 4xx (not found, forbidden, invalid) won't change the answer.
-      retry: (failures, error) => !(error instanceof ApiError && error.status < 500) && failures < 2,
-    },
-  },
-});
-
 /** Shows the page only to logged-in users; sends everyone else to /login. */
 function RequireAuth() {
-  const { user } = useAuth();
+  const user = useAuthStore((s) => s.user);
   if (user === undefined) {
     return (
       <Center mih="100vh">
@@ -108,14 +98,14 @@ function App() {
   );
 }
 
+void initAuth();
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MantineProvider theme={theme}>
       <Notifications position="top-right" />
       <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
+        <App />
       </QueryClientProvider>
     </MantineProvider>
   </StrictMode>,

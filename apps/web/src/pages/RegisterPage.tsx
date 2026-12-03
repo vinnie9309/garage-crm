@@ -3,23 +3,23 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router';
 import { ApiError } from '../api/client';
-import { useAuth } from '../auth/AuthContext';
 import { AuthCard } from '../components/AuthCard';
+import { Form } from '../components/common';
 import { errorMessage } from '../lib/errors';
+import { useFields } from '../lib/useFields';
+import { registerShop, useAuthStore } from '../stores/auth';
 
 /** Creates a new shop with you as its owner, and logs you in. Staff are added later by the owner. */
 export function RegisterPage() {
   const { t } = useTranslation();
-  const { user, registerShop } = useAuth();
-  const [form, setForm] = useState({ shopName: '', vatNumber: '', fullName: '', email: '', password: '' });
+  const user = useAuthStore((s) => s.user);
+  const { values: form, bind } = useFields({ shopName: '', vatNumber: '', fullName: '', email: '', password: '' });
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const set = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [field]: e.currentTarget.value });
 
   if (user) return <Navigate to="/" replace />;
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit() {
     setError(null);
     setSubmitting(true);
     try {
@@ -33,20 +33,19 @@ export function RegisterPage() {
 
   return (
     <AuthCard subtitle={t('register.title')}>
-      <form onSubmit={submit}>
+      <Form onSubmit={() => void submit()}>
         <Stack>
           {error && <Alert color="red" style={{ whiteSpace: 'pre-line' }}>{error}</Alert>}
-          <TextInput label={t('register.shopName')} required autoFocus value={form.shopName} onChange={set('shopName')} />
-          <TextInput label={t('register.vatNumber')} placeholder="BG123456789" value={form.vatNumber} onChange={set('vatNumber')} />
-          <TextInput label={t('register.fullName')} required value={form.fullName} onChange={set('fullName')} />
-          <TextInput label={t('login.email')} type="email" required value={form.email} onChange={set('email')} />
+          <TextInput label={t('register.shopName')} required autoFocus {...bind('shopName')} />
+          <TextInput label={t('register.vatNumber')} placeholder="BG123456789" {...bind('vatNumber')} />
+          <TextInput label={t('register.fullName')} required {...bind('fullName')} />
+          <TextInput label={t('login.email')} type="email" required {...bind('email')} />
           <PasswordInput
             label={t('login.password')}
             description={t('register.passwordHint')}
             required
             minLength={10}
-            value={form.password}
-            onChange={set('password')}
+            {...bind('password')}
           />
           <Button type="submit" loading={submitting}>
             {t('register.submit')}
@@ -58,7 +57,7 @@ export function RegisterPage() {
             </Anchor>
           </Text>
         </Stack>
-      </form>
+      </Form>
     </AuthCard>
   );
 }

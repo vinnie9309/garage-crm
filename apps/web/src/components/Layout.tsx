@@ -16,8 +16,8 @@ import {
 import { useTranslation } from 'react-i18next';
 import { NavLink as RouterLink, Outlet, useLocation } from 'react-router';
 import type { Role } from '../api/types';
-import { useAuth, useUser } from '../auth/AuthContext';
-import { useInstall } from '../lib/install';
+import { logout, useCan, useUser } from '../stores/auth';
+import { promptInstall, useInstallStore } from '../stores/install';
 import { LanguageSwitch, Wordmark } from './common';
 
 const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'customers' | 'partOrders' | 'parts' | 'invoices' | 'reports' | 'staff'; icon: typeof IconCar; roles?: Role[] }[] = [
@@ -36,7 +36,7 @@ const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'custome
 export function Layout() {
   const { t } = useTranslation();
   const [opened, { toggle, close }] = useDisclosure();
-  const { logout, can } = useAuth();
+  const can = useCan();
   const user = useUser();
   const { pathname } = useLocation();
 
@@ -53,7 +53,7 @@ export function Layout() {
             <Text size="sm" visibleFrom="xs">
               {user.fullName} · <Text span c="dimmed">{t(`roles.${user.role}`)}</Text>
             </Text>
-            <Button variant="subtle" size="xs" leftSection={<IconLogout size={16} />} onClick={logout}>
+            <Button variant="subtle" size="xs" leftSection={<IconLogout size={16} />} onClick={() => void logout()}>
               {t('nav.logout')}
             </Button>
           </Group>
@@ -85,7 +85,7 @@ export function Layout() {
 /** "Install the app" at the bottom of the menu, shown only where the browser can install it. */
 function InstallLink({ onClick }: { onClick: () => void }) {
   const { t } = useTranslation();
-  const { installWay, prompt } = useInstall();
+  const installWay = useInstallStore((s) => s.way);
   const [iosHelp, { open, close }] = useDisclosure();
   if (!installWay) return null;
 
@@ -97,7 +97,7 @@ function InstallLink({ onClick }: { onClick: () => void }) {
         leftSection={<IconDownload size={18} />}
         onClick={() => {
           onClick();
-          if (installWay === 'prompt') void prompt();
+          if (installWay === 'prompt') void promptInstall();
           else open();
         }}
       />

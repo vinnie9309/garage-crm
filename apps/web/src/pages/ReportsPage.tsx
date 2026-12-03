@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { api, query } from '../api/client';
 import { PageHeader, QueryState } from '../components/common';
+import { ScrollTable } from '../components/tables';
 import { formatMoney } from '../lib/format';
 
 interface MonthRow { month: string; invoices: number; netCents: number; vatCents: number; totalCents: number; runningTotalCents: number }
@@ -74,30 +75,28 @@ export function ReportsPage() {
           <Card withBorder h="100%">
             <Title order={5} mb="sm">{t('report.byMechanic')}</Title>
             <QueryState isLoading={mechanics.isLoading} error={mechanics.error}>
-              <Table.ScrollContainer minWidth={440}>
-                <Table>
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>#</Table.Th>
-                      <Table.Th>{t('fields.mechanic')}</Table.Th>
-                      <Table.Th ta="right">{t('report.hours')}</Table.Th>
-                      <Table.Th ta="right">{t('common.net')}</Table.Th>
-                      <Table.Th ta="right">{t('report.share')}</Table.Th>
+              <ScrollTable minWidth={440}>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>#</Table.Th>
+                    <Table.Th>{t('fields.mechanic')}</Table.Th>
+                    <Table.Th ta="right">{t('report.hours')}</Table.Th>
+                    <Table.Th ta="right">{t('common.net')}</Table.Th>
+                    <Table.Th ta="right">{t('report.share')}</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {mechanics.data?.items.map((m) => (
+                    <Table.Tr key={m.mechanicId}>
+                      <Table.Td>{m.rank}</Table.Td>
+                      <Table.Td>{m.name}</Table.Td>
+                      <Table.Td ta="right">{m.hours}</Table.Td>
+                      <Table.Td ta="right">{formatMoney(m.laborNetCents)}</Table.Td>
+                      <Table.Td ta="right">{m.sharePct}%</Table.Td>
                     </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {mechanics.data?.items.map((m) => (
-                      <Table.Tr key={m.mechanicId}>
-                        <Table.Td>{m.rank}</Table.Td>
-                        <Table.Td>{m.name}</Table.Td>
-                        <Table.Td ta="right">{m.hours}</Table.Td>
-                        <Table.Td ta="right">{formatMoney(m.laborNetCents)}</Table.Td>
-                        <Table.Td ta="right">{m.sharePct}%</Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              </Table.ScrollContainer>
+                  ))}
+                </Table.Tbody>
+              </ScrollTable>
             </QueryState>
           </Card>
         </Grid.Col>
@@ -107,28 +106,26 @@ export function ReportsPage() {
             <Title order={5}>{t('report.utilisation')}</Title>
             <Text size="xs" c="dimmed" mb="sm">{t('report.utilisationHint')}</Text>
             <QueryState isLoading={utilisation.isLoading} error={utilisation.error}>
-              <Table.ScrollContainer minWidth={440}>
-                <Table>
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>{t('fields.mechanic')}</Table.Th>
-                      <Table.Th ta="right">{t('report.bookedH')}</Table.Th>
-                      <Table.Th ta="right">{t('report.billedH')}</Table.Th>
-                      <Table.Th ta="right">{t('report.utilisationCol')}</Table.Th>
+              <ScrollTable minWidth={440}>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>{t('fields.mechanic')}</Table.Th>
+                    <Table.Th ta="right">{t('report.bookedH')}</Table.Th>
+                    <Table.Th ta="right">{t('report.billedH')}</Table.Th>
+                    <Table.Th ta="right">{t('report.utilisationCol')}</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {utilisation.data?.items.map((u) => (
+                    <Table.Tr key={u.mechanicId}>
+                      <Table.Td>{u.name}</Table.Td>
+                      <Table.Td ta="right">{u.bookedHours}</Table.Td>
+                      <Table.Td ta="right">{u.billedHours}</Table.Td>
+                      <Table.Td ta="right">{u.utilisationPct === null ? '—' : `${u.utilisationPct}%`}</Table.Td>
                     </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {utilisation.data?.items.map((u) => (
-                      <Table.Tr key={u.mechanicId}>
-                        <Table.Td>{u.name}</Table.Td>
-                        <Table.Td ta="right">{u.bookedHours}</Table.Td>
-                        <Table.Td ta="right">{u.billedHours}</Table.Td>
-                        <Table.Td ta="right">{u.utilisationPct === null ? '—' : `${u.utilisationPct}%`}</Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              </Table.ScrollContainer>
+                  ))}
+                </Table.Tbody>
+              </ScrollTable>
             </QueryState>
           </Card>
         </Grid.Col>
@@ -137,30 +134,28 @@ export function ReportsPage() {
           <Card withBorder>
             <Title order={5} mb="sm">{t('report.topParts')}</Title>
             <QueryState isLoading={parts.isLoading} error={parts.error}>
-              <Table.ScrollContainer minWidth={480}>
-                <Table>
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>{t('part.sku')}</Table.Th>
-                      <Table.Th>{t('workOrder.part')}</Table.Th>
-                      <Table.Th ta="right">{t('report.sold')}</Table.Th>
-                      <Table.Th ta="right">{t('report.revenue')}</Table.Th>
-                      <Table.Th ta="right">{t('report.partsShare')}</Table.Th>
+              <ScrollTable minWidth={480}>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>{t('part.sku')}</Table.Th>
+                    <Table.Th>{t('workOrder.part')}</Table.Th>
+                    <Table.Th ta="right">{t('report.sold')}</Table.Th>
+                    <Table.Th ta="right">{t('report.revenue')}</Table.Th>
+                    <Table.Th ta="right">{t('report.partsShare')}</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {parts.data?.items.map((p) => (
+                    <Table.Tr key={p.partId ?? `${p.name}|${p.sku}`}>
+                      <Table.Td ff="monospace">{p.sku ?? '—'}</Table.Td>
+                      <Table.Td>{p.name}</Table.Td>
+                      <Table.Td ta="right">{p.qty}</Table.Td>
+                      <Table.Td ta="right">{formatMoney(p.revenueCents)}</Table.Td>
+                      <Table.Td ta="right">{p.sharePct}%</Table.Td>
                     </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {parts.data?.items.map((p) => (
-                      <Table.Tr key={p.partId ?? `${p.name}|${p.sku}`}>
-                        <Table.Td ff="monospace">{p.sku ?? '—'}</Table.Td>
-                        <Table.Td>{p.name}</Table.Td>
-                        <Table.Td ta="right">{p.qty}</Table.Td>
-                        <Table.Td ta="right">{formatMoney(p.revenueCents)}</Table.Td>
-                        <Table.Td ta="right">{p.sharePct}%</Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              </Table.ScrollContainer>
+                  ))}
+                </Table.Tbody>
+              </ScrollTable>
             </QueryState>
           </Card>
         </Grid.Col>

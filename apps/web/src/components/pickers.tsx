@@ -5,8 +5,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, query } from '../api/client';
 import type { Customer, Page, Part, User, Vehicle } from '../api/types';
-import { useAuth } from '../auth/AuthContext';
 import { carLabel, formatMoney } from '../lib/format';
+import { useCan } from '../stores/auth';
 
 type PickerProps = Omit<SelectProps, 'data' | 'value' | 'onChange' | 'searchValue' | 'onSearchChange'> & {
   value: string | null;
@@ -14,34 +14,51 @@ type PickerProps = Omit<SelectProps, 'data' | 'value' | 'onChange' | 'searchValu
 };
 
 /** Searches the API as you type (debounced) and shows up to 20 matches. */
-function useSearch<T>(path: string, q: string) {
+function useApiSearch<T>(path: string, q: string) {
   const [debounced] = useDebouncedValue(q, 250);
-  return useQuery({
+  const { data } = useQuery({
     queryKey: [path, 'search', debounced],
     queryFn: () => api.get<Page<T>>(`${path}${query({ q: debounced, limit: 20 })}`),
     placeholderData: (previous) => previous,
   });
+  return data?.items ?? [];
 }
 
-/** Pick a vehicle by plate, VIN, make or model. `selected` keeps a just-added vehicle listed. */
-export function VehiclePicker({ value, onChange, selected, ...props }: PickerProps & { selected?: Vehicle }) {
-  const { t } = useTranslation();
+/** A select that asks the API for matches as you type. */
+function SearchPicker<T extends { id: string }>({ path, toLabel, pinned, value, onChange, ...props }: PickerProps & {
+  path: string;
+  toLabel: (item: T) => string;
+  /** Kept in the list even when the search doesn't find it (e.g. a record just added). */
+  pinned?: T;
+}) {
   const [search, setSearch] = useState('');
-  const { data } = useSearch<Vehicle>('/vehicles', search);
-  const found = data?.items ?? [];
-  const items = selected && !found.some((v) => v.id === selected.id) ? [selected, ...found] : found;
+  const found = useApiSearch<T>(path, search);
+  const items = pinned && !found.some((i) => i.id === pinned.id) ? [pinned, ...found] : found;
   return (
     <Select
-      label={t('fields.vehicle')}
-      placeholder={t('vehicle.pickerPlaceholder')}
       searchable
       clearable
       filter={({ options }) => options} // the API already filtered
-      data={items.map((v) => ({ value: v.id, label: carLabel(v) }))}
+      data={items.map((i) => ({ value: i.id, label: toLabel(i) }))}
       value={value}
       onChange={onChange}
       searchValue={search}
       onSearchChange={setSearch}
+      {...props}
+    />
+  );
+}
+
+/** Pick a vehicle by plate, VIN, make or model. `selected` keeps a just-added vehicle listed. */
+export function VehiclePicker({ selected, ...props }: PickerProps & { selected?: Vehicle }) {
+  const { t } = useTranslation();
+  return (
+    <SearchPicker<Vehicle>
+      path="/vehicles"
+      toLabel={carLabel}
+      pinned={selected}
+      label={t('fields.vehicle')}
+      placeholder={t('vehicle.pickerPlaceholder')}
       nothingFoundMessage={t('vehicle.pickerNone')}
       {...props}
     />
@@ -49,22 +66,14 @@ export function VehiclePicker({ value, onChange, selected, ...props }: PickerPro
 }
 
 /** Pick a customer by name, phone, email or VAT number. */
-export function CustomerPicker({ value, onChange, ...props }: PickerProps) {
+export function CustomerPicker(props: PickerProps) {
   const { t } = useTranslation();
-  const [search, setSearch] = useState('');
-  const { data } = useSearch<Customer>('/customers', search);
   return (
-    <Select
+    <SearchPicker<Customer>
+      path="/customers"
+      toLabel={(c) => (c.phone ? `${c.name} · ${c.phone}` : c.name)}
       label={t('vehicle.owner')}
       placeholder={t('vehicle.ownerPlaceholder')}
-      searchable
-      clearable
-      filter={({ options }) => options}
-      data={(data?.items ?? []).map((c) => ({ value: c.id, label: c.phone ? `${c.name} · ${c.phone}` : c.name }))}
-      value={value}
-      onChange={onChange}
-      searchValue={search}
-      onSearchChange={setSearch}
       nothingFoundMessage={t('vehicle.ownerNone')}
       {...props}
     />
@@ -72,25 +81,14 @@ export function CustomerPicker({ value, onChange, ...props }: PickerProps) {
 }
 
 /** Pick a part by SKU or name; shows stock and price. */
-export function PartPicker({ value, onChange, ...props }: PickerProps) {
+export function PartPicker(props: PickerProps) {
   const { t } = useTranslation();
-  const [search, setSearch] = useState('');
-  const { data } = useSearch<Part>('/parts', search);
   return (
-    <Select
+    <SearchPicker<Part>
+      path="/parts"
+      toLabel={(p) => t('part.pickerLabel', { sku: p.sku, name: p.name, qty: p.qtyOnHand, price: formatMoney(p.priceCents) })}
       label={t('workOrder.part')}
       placeholder={t('part.pickerPlaceholder')}
-      searchable
-      clearable
-      filter={({ options }) => options}
-      data={(data?.items ?? []).map((p) => ({
-        value: p.id,
-        label: t('part.pickerLabel', { sku: p.sku, name: p.name, qty: p.qtyOnHand, price: formatMoney(p.priceCents) }),
-      }))}
-      value={value}
-      onChange={onChange}
-      searchValue={search}
-      onSearchChange={setSearch}
       nothingFoundMessage={t('part.pickerNone')}
       {...props}
     />
@@ -102,7 +100,7 @@ export function PartPicker({ value, onChange, ...props }: PickerProps) {
  * for owners and advisors only, so mechanics get an empty list and see no names.
  */
 export function useStaff() {
-  const { can } = useAuth();
+  const can = useCan();
   const { data } = useQuery({
     queryKey: ['users'],
     queryFn: () => api.get<User[]>('/users'),

@@ -1,13 +1,15 @@
-import { ActionIcon, Badge, Button, Card, Modal, PasswordInput, Select, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
-import { IconPencil, IconPlus } from '@tabler/icons-react';
+import { ActionIcon, Badge, Button, Modal, PasswordInput, Select, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
+import { IconPencil } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api/client';
 import type { Role, User } from '../api/types';
-import { useUser } from '../auth/AuthContext';
-import { PageHeader, QueryState } from '../components/common';
+import { AddButton, Form, PageHeader, QueryState } from '../components/common';
+import { TableCard } from '../components/tables';
 import { showError, showSuccess } from '../lib/errors';
+import { useFields } from '../lib/useFields';
+import { useUser } from '../stores/auth';
 
 const ROLES: Role[] = ['advisor', 'mechanic', 'owner'];
 
@@ -21,47 +23,41 @@ export function StaffPage() {
   return (
     <>
       <PageHeader title={t('staff.title')}>
-        <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
-          {t('staff.add')}
-        </Button>
+        <AddButton onClick={() => setEditing('new')}>{t('staff.add')}</AddButton>
       </PageHeader>
       <QueryState isLoading={isLoading} error={error}>
-        <Card withBorder p={0}>
-          <Table.ScrollContainer minWidth={500}>
-            <Table>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>{t('fields.name')}</Table.Th>
-                  <Table.Th>{t('fields.email')}</Table.Th>
-                  <Table.Th>{t('staff.role')}</Table.Th>
-                  <Table.Th>{t('fields.status')}</Table.Th>
-                  <Table.Th />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {data?.map((u) => (
-                  <Table.Tr key={u.id} c={u.active ? undefined : 'dimmed'}>
-                    <Table.Td fw={500}>
-                      {u.fullName} {u.id === me.id && <Text span c="dimmed" size="sm">{t('staff.you')}</Text>}
-                    </Table.Td>
-                    <Table.Td>{u.email}</Table.Td>
-                    <Table.Td>{t(`roles.${u.role}`)}</Table.Td>
-                    <Table.Td>
-                      <Badge variant="light" color={u.active ? 'green' : 'gray'}>
-                        {u.active ? t('staff.active') : t('staff.inactive')}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td w={40}>
-                      <ActionIcon variant="subtle" onClick={() => setEditing(u)} aria-label={t('common.edit')}>
-                        <IconPencil size={16} />
-                      </ActionIcon>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
-        </Card>
+        <TableCard minWidth={500}>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>{t('fields.name')}</Table.Th>
+              <Table.Th>{t('fields.email')}</Table.Th>
+              <Table.Th>{t('staff.role')}</Table.Th>
+              <Table.Th>{t('fields.status')}</Table.Th>
+              <Table.Th />
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {data?.map((u) => (
+              <Table.Tr key={u.id} c={u.active ? undefined : 'dimmed'}>
+                <Table.Td fw={500}>
+                  {u.fullName} {u.id === me.id && <Text span c="dimmed" size="sm">{t('staff.you')}</Text>}
+                </Table.Td>
+                <Table.Td>{u.email}</Table.Td>
+                <Table.Td>{t(`roles.${u.role}`)}</Table.Td>
+                <Table.Td>
+                  <Badge variant="light" color={u.active ? 'green' : 'gray'}>
+                    {u.active ? t('staff.active') : t('staff.inactive')}
+                  </Badge>
+                </Table.Td>
+                <Table.Td w={40}>
+                  <ActionIcon variant="subtle" onClick={() => setEditing(u)} aria-label={t('common.edit')}>
+                    <IconPencil size={16} />
+                  </ActionIcon>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </TableCard>
       </QueryState>
       {editing === 'new' && <AddStaffModal onClose={() => setEditing(null)} />}
       {editing && editing !== 'new' && <EditStaffModal user={editing} isMe={editing.id === me.id} onClose={() => setEditing(null)} />}
@@ -78,7 +74,7 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const roles = useRoleOptions();
-  const [form, setForm] = useState({ fullName: '', email: '', role: 'mechanic' as Role, password: '' });
+  const { values: form, setValues: setForm, bind } = useFields({ fullName: '', email: '', role: 'mechanic' as Role, password: '' });
 
   const add = useMutation({
     mutationFn: () => api.post<User>('/users', form),
@@ -93,29 +89,23 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal opened onClose={onClose} title={t('staff.add')}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          add.mutate();
-        }}
-      >
+      <Form onSubmit={() => add.mutate()}>
         <Stack>
-          <TextInput label={t('fields.name')} required data-autofocus value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.currentTarget.value })} />
-          <TextInput label={t('fields.email')} type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.currentTarget.value })} />
+          <TextInput label={t('fields.name')} required data-autofocus {...bind('fullName')} />
+          <TextInput label={t('fields.email')} type="email" required {...bind('email')} />
           <Select label={t('staff.role')} data={roles} allowDeselect={false} value={form.role} onChange={(v) => v && setForm({ ...form, role: v as Role })} />
           <PasswordInput
             label={t('staff.password')}
             description={t('staff.passwordHint')}
             required
             minLength={10}
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.currentTarget.value })}
+            {...bind('password')}
           />
           <Button type="submit" loading={add.isPending}>
             {t('staff.add')}
           </Button>
         </Stack>
-      </form>
+      </Form>
     </Modal>
   );
 }
@@ -141,12 +131,7 @@ function EditStaffModal({ user, isMe, onClose }: { user: User; isMe: boolean; on
 
   return (
     <Modal opened onClose={onClose} title={t('staff.editTitle')}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          save.mutate();
-        }}
-      >
+      <Form onSubmit={() => save.mutate()}>
         <Stack>
           <TextInput label={t('fields.name')} required value={fullName} onChange={(e) => setFullName(e.currentTarget.value)} />
           <TextInput label={t('fields.email')} value={user.email} disabled />
@@ -157,7 +142,7 @@ function EditStaffModal({ user, isMe, onClose }: { user: User; isMe: boolean; on
             {t('common.save')}
           </Button>
         </Stack>
-      </form>
+      </Form>
     </Modal>
   );
 }
