@@ -3,13 +3,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router';
 import { ApiError } from '../api/client';
-import { useAuth } from '../auth/AuthContext';
 import { AuthCard } from '../components/AuthCard';
+import { Form } from '../components/common';
 import { errorMessage } from '../lib/errors';
+import { login, startDemo, useAuthStore } from '../stores/auth';
 
 export function LoginPage() {
   const { t } = useTranslation();
-  const { user, login, startDemo } = useAuth();
+  const user = useAuthStore((s) => s.user);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -33,12 +34,7 @@ export function LoginPage() {
 
   return (
     <AuthCard subtitle={t('login.subtitle')}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void signIn('form');
-        }}
-      >
+      <Form onSubmit={() => void signIn('form')}>
         <Stack>
           {error && <Alert color="red">{error}</Alert>}
           <TextInput label={t('login.email')} type="email" required autoFocus value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
@@ -53,7 +49,7 @@ export function LoginPage() {
             </Anchor>
           </Text>
         </Stack>
-      </form>
+      </Form>
       <Divider label={t('login.or')} />
       <Button variant="default" loading={submitting === 'demo'} onClick={() => void signIn('demo')}>
         {t('login.demo')}

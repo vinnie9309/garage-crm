@@ -105,6 +105,8 @@ jobs:
       - name: Type-check and build
         run: npm run build
       - run: npm run lint
+      - name: Unit tests
+        run: npm test
 
       - name: Docker image builds and serves the app, deep links and cache headers
         run: |

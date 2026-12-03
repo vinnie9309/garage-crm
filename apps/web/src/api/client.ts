@@ -8,7 +8,7 @@
  *
  * When a request gets 401 because the access token expired, the client gets a
  * new one with the refresh token and retries once. If that fails too, the
- * session is over and listeners (the AuthProvider) send the user to login.
+ * session is over and listeners (the auth store) send the user to login.
  */
 
 const REFRESH_KEY = 'garage-crm.refreshToken';
@@ -53,7 +53,7 @@ export function clearTokens() {
   localStorage.removeItem(REFRESH_KEY);
 }
 
-export const hasRefreshToken = () => localStorage.getItem(REFRESH_KEY) !== null;
+export const storedRefreshToken = () => localStorage.getItem(REFRESH_KEY);
 
 export function onSessionEnded(listener: () => void) {
   sessionEndedListeners.add(listener);
@@ -69,7 +69,7 @@ export function onSessionEnded(listener: () => void) {
  */
 export function refreshSession(): Promise<boolean> {
   refreshing ??= (async () => {
-    const refreshToken = localStorage.getItem(REFRESH_KEY);
+    const refreshToken = storedRefreshToken();
     if (!refreshToken) return false;
     const res = await fetch(`${API}/auth/refresh`, {
       method: 'POST',

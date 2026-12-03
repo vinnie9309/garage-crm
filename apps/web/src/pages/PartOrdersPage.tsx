@@ -1,16 +1,17 @@
-import { ActionIcon, Anchor, Autocomplete, Badge, Button, Card, Group, Modal, NumberInput, SegmentedControl, Select, Stack, Table, Tabs, Text, TextInput } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
-import { IconPlus, IconTrash } from '@tabler/icons-react';
+import { Anchor, Badge, Button, Group, Modal, NumberInput, SegmentedControl, Select, Stack, Table, Tabs, Text, TextInput } from '@mantine/core';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { api, query } from '../api/client';
-import type { Page, PartOrder, WorkOrderListItem, WorkOrderStatus } from '../api/types';
-import { PageHeader, QueryState } from '../components/common';
-import { OrderDetails, OrderForm, ReceivedButton, useSupplierNames } from '../components/partOrders';
+import type { PartOrder, WorkOrderStatus } from '../api/types';
+import { AddButton, Form, PageHeader, QueryState, RemoveButton } from '../components/common';
+import { ExpectedDateInput, OrderButton, OrderDetails, OrderFormRow, PartName, ReceivedButton, SupplierInput } from '../components/partOrders';
+import { TableCard } from '../components/tables';
 import { showError } from '../lib/errors';
 import { carLabel, STATUS_COLORS, toCents } from '../lib/format';
+import { useFields } from '../lib/useFields';
+import { useWorkOrdersByStatus } from '../lib/useWorkOrders';
 
 type Tab = 'needed' | 'ordered';
 const TABS: Tab[] = ['needed', 'ordered'];
@@ -35,9 +36,7 @@ export function PartOrdersPage() {
   return (
     <>
       <PageHeader title={t('partOrder.title')}>
-        <Button leftSection={<IconPlus size={16} />} onClick={() => setAdding(true)}>
-          {t('partOrder.new')}
-        </Button>
+        <AddButton onClick={() => setAdding(true)}>{t('partOrder.new')}</AddButton>
       </PageHeader>
       <Tabs value={tab} onChange={(v) => setTab((v ?? 'needed') as Tab)} mb="md">
         <Tabs.List>
@@ -49,68 +48,43 @@ export function PartOrdersPage() {
         </Tabs.List>
       </Tabs>
       <QueryState isLoading={current.isLoading} error={current.error}>
-        <Card withBorder p={0}>
-          <Table.ScrollContainer minWidth={640}>
-            <Table>
-              <Table.Thead>
+        <TableCard minWidth={640} empty={rows.length === 0 && (tab === 'needed' ? t('partOrder.noneNeeded') : t('partOrder.noneOrdered'))}>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>{t('workOrder.part')}</Table.Th>
+              <Table.Th ta="right">{t('workOrder.qty')}</Table.Th>
+              <Table.Th>{t('partOrder.vehicle')}</Table.Th>
+              <Table.Th>{t('partOrder.workOrder')}</Table.Th>
+              {tab === 'ordered' && <Table.Th>{t('partOrder.supplier')} · {t('partOrder.expected')}</Table.Th>}
+              <Table.Th />
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {rows.map((l) => (
+              <Fragment key={l.id}>
                 <Table.Tr>
-                  <Table.Th>{t('workOrder.part')}</Table.Th>
-                  <Table.Th ta="right">{t('workOrder.qty')}</Table.Th>
-                  <Table.Th>{t('partOrder.vehicle')}</Table.Th>
-                  <Table.Th>{t('partOrder.workOrder')}</Table.Th>
-                  {tab === 'ordered' && <Table.Th>{t('partOrder.supplier')} · {t('partOrder.expected')}</Table.Th>}
-                  <Table.Th />
+                  <Table.Td><PartName name={l.name} sku={l.sku} /></Table.Td>
+                  <Table.Td ta="right">{l.qty}</Table.Td>
+                  <Table.Td c={l.vehicle ? undefined : 'dimmed'}>{l.vehicle ? carLabel(l.vehicle) : t('partOrder.shopRow')}</Table.Td>
+                  <Table.Td>
+                    {l.workOrder ? <Anchor component={Link} to={`/work-orders/${l.workOrder.id}`}>№{l.workOrder.number}</Anchor> : '—'}
+                  </Table.Td>
+                  {tab === 'ordered' && (
+                    <Table.Td>
+                      <OrderDetails line={l} />
+                    </Table.Td>
+                  )}
+                  <Table.Td ta="right">
+                    <RowActions order={l} tab={tab} ordering={ordering === l.id} onOrder={() => setOrdering(l.id)} />
+                  </Table.Td>
                 </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {rows.map((l) => (
-                  <Fragment key={l.id}>
-                    <Table.Tr>
-                      <Table.Td>
-                        {l.name} {l.sku && <Text span size="xs" c="dimmed">{l.sku}</Text>}
-                      </Table.Td>
-                      <Table.Td ta="right">{l.qty}</Table.Td>
-                      <Table.Td c={l.vehicle ? undefined : 'dimmed'}>{l.vehicle ? carLabel(l.vehicle) : t('partOrder.shopRow')}</Table.Td>
-                      <Table.Td>
-                        {l.workOrder ? <Anchor component={Link} to={`/work-orders/${l.workOrder.id}`}>№{l.workOrder.number}</Anchor> : '—'}
-                      </Table.Td>
-                      {tab === 'ordered' && (
-                        <Table.Td>
-                          <OrderDetails line={l} />
-                        </Table.Td>
-                      )}
-                      <Table.Td ta="right">
-                        {!l.workOrder ? (
-                          <ShopOrderActions order={l} />
-                        ) : tab === 'ordered' ? (
-                          <ReceivedButton workOrderId={l.workOrder.id} lineId={l.id} />
-                        ) : (
-                          ordering !== l.id && (
-                            <Button size="xs" variant="default" onClick={() => setOrdering(l.id)}>
-                              {t('partOrder.order')}
-                            </Button>
-                          )
-                        )}
-                      </Table.Td>
-                    </Table.Tr>
-                    {ordering === l.id && tab === 'needed' && l.workOrder && (
-                      <Table.Tr bg="var(--mantine-color-gray-0)">
-                        <Table.Td colSpan={columns}>
-                          <OrderForm workOrderId={l.workOrder.id} line={l} onDone={() => setOrdering(null)} />
-                        </Table.Td>
-                      </Table.Tr>
-                    )}
-                  </Fragment>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
-          {rows.length === 0 && (
-            <Text c="dimmed" ta="center" py="lg">
-              {tab === 'needed' ? t('partOrder.noneNeeded') : t('partOrder.noneOrdered')}
-            </Text>
-          )}
-        </Card>
+                {ordering === l.id && tab === 'needed' && l.workOrder && (
+                  <OrderFormRow workOrderId={l.workOrder.id} line={l} columns={columns} onDone={() => setOrdering(null)} />
+                )}
+              </Fragment>
+            ))}
+          </Table.Tbody>
+        </TableCard>
         {tab === 'ordered' && rows.length > 0 && (
           <Text size="xs" c="dimmed" mt="xs">
             {t('partOrder.lateHint')}
@@ -130,6 +104,13 @@ export function PartOrdersPage() {
   );
 }
 
+/** A shop's own order can be received or cancelled; a car's part is ordered, then received. */
+function RowActions({ order, tab, ordering, onOrder }: { order: PartOrder; tab: Tab; ordering: boolean; onOrder: () => void }) {
+  if (!order.workOrder) return <ShopOrderActions order={order} />;
+  if (tab === 'ordered') return <ReceivedButton workOrderId={order.workOrder.id} lineId={order.id} />;
+  return ordering ? null : <OrderButton onClick={onOrder} />;
+}
+
 /** A shop order on its way: it arrived, or it was a mistake. */
 function ShopOrderActions({ order }: { order: PartOrder }) {
   const { t } = useTranslation();
@@ -142,15 +123,11 @@ function ShopOrderActions({ order }: { order: PartOrder }) {
       <Button size="xs" variant="default" loading={receive.isPending} onClick={() => receive.mutate()}>
         {t('partOrder.markReceived')}
       </Button>
-      <ActionIcon
-        variant="subtle"
-        color="red"
-        aria-label={t('partOrder.cancel')}
+      <RemoveButton
+        label={t('partOrder.cancel')}
         loading={cancel.isPending}
         onClick={() => window.confirm(t('partOrder.confirmCancel', { name: order.name })) && cancel.mutate()}
-      >
-        <IconTrash size={16} />
-      </ActionIcon>
+      />
     </Group>
   );
 }
@@ -164,23 +141,15 @@ const IN_REPAIR: WorkOrderStatus[] = ['approved', 'in_progress', 'waiting'];
 function NewOrderModal({ onClose, onOrdered }: { onClose: () => void; onOrdered: () => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const suppliers = useSupplierNames();
   const [target, setTarget] = useState<'car' | 'shop'>('car');
   const [workOrderId, setWorkOrderId] = useState<string | null>(null);
-  const [form, setForm] = useState({ name: '', sku: '', supplier: '' });
+  const { values: form, setValues: setForm, bind } = useFields({ name: '', sku: '', supplier: '' });
   const [qty, setQty] = useState<number | string>(1);
   const [price, setPrice] = useState<number | string>('');
   const [expectedOn, setExpectedOn] = useState<string | null>(null);
 
-  // The same lists the board shows, so they're usually cached already.
-  const repairs = useQueries({
-    queries: IN_REPAIR.map((status) => ({
-      queryKey: ['work-orders', { status }],
-      queryFn: () => api.get<Page<WorkOrderListItem>>(`/work-orders${query({ status, limit: 100 })}`),
-    })),
-  });
-  const cars = repairs
-    .flatMap((r) => r.data?.items ?? [])
+  const { pages } = useWorkOrdersByStatus(IN_REPAIR);
+  const cars = IN_REPAIR.flatMap((status) => pages[status]?.items ?? [])
     .sort((a, b) => b.number - a.number)
     .map((wo) => ({ value: wo.id, label: `№${wo.number} · ${carLabel(wo.vehicle)}` }));
 
@@ -203,12 +172,7 @@ function NewOrderModal({ onClose, onOrdered }: { onClose: () => void; onOrdered:
 
   return (
     <Modal opened onClose={onClose} title={t('partOrder.new')}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          order.mutate();
-        }}
-      >
+      <Form onSubmit={() => order.mutate()}>
         <Stack>
           <SegmentedControl
             value={target}
@@ -235,30 +199,22 @@ function NewOrderModal({ onClose, onOrdered }: { onClose: () => void; onOrdered:
             required
             maxLength={200}
             data-autofocus
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.currentTarget.value })}
+            {...bind('name')}
           />
           <Group grow align="start">
-            <TextInput label={t('workOrder.skuOptional')} maxLength={60} value={form.sku} onChange={(e) => setForm({ ...form, sku: e.currentTarget.value })} />
+            <TextInput label={t('workOrder.skuOptional')} maxLength={60} {...bind('sku')} />
             <NumberInput label={t('workOrder.qty')} min={1} value={qty} onChange={setQty} />
           </Group>
           {target === 'car' && (
             <NumberInput label={t('workOrder.priceEur')} description={t('partOrder.priceHint')} required min={0} decimalScale={2} value={price} onChange={setPrice} />
           )}
-          <Autocomplete
-            label={t('partOrder.supplier')}
-            placeholder={t('partOrder.supplierPlaceholder')}
-            data={suppliers}
-            maxLength={200}
-            value={form.supplier}
-            onChange={(supplier) => setForm({ ...form, supplier })}
-          />
-          <DateInput label={t('partOrder.expectedOptional')} value={expectedOn} onChange={setExpectedOn} valueFormat="DD MMM YYYY" clearable />
+          <SupplierInput value={form.supplier} onChange={(supplier) => setForm({ ...form, supplier })} />
+          <ExpectedDateInput value={expectedOn} onChange={setExpectedOn} />
           <Button type="submit" loading={order.isPending} disabled={!ready}>
             {t('partOrder.order')}
           </Button>
         </Stack>
-      </form>
+      </Form>
     </Modal>
   );
 }

@@ -1,4 +1,4 @@
-import { Anchor, Button, Card, Divider, Grid, Group, NumberInput, Select, Stack, Table, Text, Title } from '@mantine/core';
+import { Anchor, Button, Card, Divider, Grid, Group, NumberInput, Select, Stack, Text, Title } from '@mantine/core';
 import { IconPrinter } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -6,7 +6,9 @@ import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import type { InvoiceDetail, PaymentMethod } from '../api/types';
-import { PageHeader, QueryState, StatusBadge } from '../components/common';
+import { Field, Form, PageHeader, QueryState, StatusBadge } from '../components/common';
+import { DocumentLinesTable, DocumentTotals, Party } from '../components/documents';
+import { invoiceLines } from '../lib/documents';
 import { showError, showSuccess } from '../lib/errors';
 import { carName, formatDate, formatDateTime, formatMoney, invoiceNumber, toCents } from '../lib/format';
 
@@ -98,53 +100,22 @@ function InvoiceDocument({ inv }: { inv: InvoiceDetail }) {
       </Group>
       <Divider my="md" />
       <Group grow align="start">
-        <div>
-          <Text size="xs" c="dimmed">{t('invoice.seller')}</Text>
-          <Text fw={600}>{inv.seller.name}</Text>
+        <Party label={t('invoice.seller')} name={inv.seller.name}>
           {inv.seller.vatNumber && <Text size="sm">{t('invoice.vatNo', { number: inv.seller.vatNumber })}</Text>}
-        </div>
-        <div>
-          <Text size="xs" c="dimmed">{t('invoice.buyer')}</Text>
-          <Text fw={600}>{inv.buyer.name}</Text>
+        </Party>
+        <Party label={t('invoice.buyer')} name={inv.buyer.name}>
           {inv.buyer.vatNumber && <Text size="sm">{t('invoice.vatNo', { number: inv.buyer.vatNumber })}</Text>}
-        </div>
-        <div>
-          <Text size="xs" c="dimmed">{t('invoice.vehicle')}</Text>
+        </Party>
+        <Field label={t('invoice.vehicle')}>
           {inv.vehicle.plate && <Text fw={600}>{inv.vehicle.plate}</Text>}
           <Text size="sm">{carName(inv.vehicle)}</Text>
           {inv.vehicle.vin && <Text size="xs" ff="monospace">{inv.vehicle.vin}</Text>}
-        </div>
+        </Field>
       </Group>
-      <Table.ScrollContainer minWidth={480} mt="lg">
-        <Table>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>{t('invoice.description')}</Table.Th>
-              <Table.Th ta="right">{t('invoice.qty')}</Table.Th>
-              <Table.Th ta="right">{t('invoice.unitPrice')}</Table.Th>
-              <Table.Th ta="right">{t('common.net')}</Table.Th>
-              <Table.Th ta="right">{t('common.vat')}</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {inv.lines.map((l, i) => (
-              <Table.Tr key={i}>
-                <Table.Td>{l.description}</Table.Td>
-                <Table.Td ta="right">{l.qty}{l.kind === 'labor' ? t('invoice.hoursUnit') : ''}</Table.Td>
-                <Table.Td ta="right">{formatMoney(l.unitPriceCents)}</Table.Td>
-                <Table.Td ta="right">{formatMoney(l.netCents)}</Table.Td>
-                <Table.Td ta="right">{formatMoney(l.vatCents)} <Text span size="xs" c="dimmed">({l.vatBp / 100}%)</Text></Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-      <Stack gap={4} mt="lg" align="end">
-        <Text>{t('common.netAmount', { amount: formatMoney(inv.subtotalCents) })}</Text>
-        <Text>{t('common.vatAmount', { amount: formatMoney(inv.vatCents) })}</Text>
-        <Text size="xl" fw={700}>{t('common.totalAmount', { amount: formatMoney(inv.totalCents) })}</Text>
+      <DocumentLinesTable lines={invoiceLines(inv)} />
+      <DocumentTotals netCents={inv.subtotalCents} vatCents={inv.vatCents} totalCents={inv.totalCents}>
         {inv.paidCents > 0 && <Text c="dimmed">{t('invoice.paidOwed', { paid: formatMoney(inv.paidCents), owed: formatMoney(inv.balanceCents) })}</Text>}
-      </Stack>
+      </DocumentTotals>
     </Card>
   );
 }
@@ -182,12 +153,7 @@ function Payments({ inv, onChanged }: { inv: InvoiceDetail; onChanged: (i: Invoi
         </Group>
       </Stack>
       {inv.status === 'issued' && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            pay.mutate();
-          }}
-        >
+        <Form onSubmit={() => pay.mutate()}>
           <Stack mt="md">
             <NumberInput label={t('invoice.amountEur')} min={0.01} max={inv.balanceCents / 100} decimalScale={2} value={amount} onChange={setAmount} />
             <Select
@@ -201,7 +167,7 @@ function Payments({ inv, onChanged }: { inv: InvoiceDetail; onChanged: (i: Invoi
               {t('invoice.record')}
             </Button>
           </Stack>
-        </form>
+        </Form>
       )}
     </Card>
   );

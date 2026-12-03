@@ -1,5 +1,5 @@
-import { Autocomplete, Button, Group, Stack, Text } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
+import { Autocomplete, type AutocompleteProps, Button, Group, Stack, Table, Text } from '@mantine/core';
+import { DateInput, type DateInputProps } from '@mantine/dates';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +7,7 @@ import { api } from '../api/client';
 import type { PartLine, PartOrderStatus } from '../api/types';
 import { showError } from '../lib/errors';
 import { formatDate, isPast } from '../lib/format';
-import { StatusBadge } from './common';
+import { Form, StatusBadge } from './common';
 
 /** What the order controls need to know about a part. */
 export type OrderLine = Pick<PartLine, 'id' | 'orderStatus' | 'supplierName' | 'expectedOn'>;
@@ -56,26 +56,12 @@ export function OrderForm({ workOrderId, line, onDone }: { workOrderId: string; 
   const [supplier, setSupplier] = useState(line.supplierName ?? '');
   const [expectedOn, setExpectedOn] = useState<string | null>(line.expectedOn);
   const change = useOrderChange(workOrderId, line.id, onDone);
-  const suppliers = useSupplierNames();
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        change.mutate({ orderStatus: 'ordered', supplierName: supplier.trim() || null, expectedOn });
-      }}
-    >
+    <Form onSubmit={() => change.mutate({ orderStatus: 'ordered', supplierName: supplier.trim() || null, expectedOn })}>
       <Group align="end" gap="sm" wrap="wrap">
-        <Autocomplete
-          label={t('partOrder.supplier')}
-          placeholder={t('partOrder.supplierPlaceholder')}
-          data={suppliers}
-          value={supplier}
-          onChange={setSupplier}
-          maxLength={200}
-          w={220}
-        />
-        <DateInput label={t('partOrder.expectedOptional')} value={expectedOn} onChange={setExpectedOn} valueFormat="DD MMM YYYY" clearable w={170} />
+        <SupplierInput value={supplier} onChange={setSupplier} w={220} />
+        <ExpectedDateInput value={expectedOn} onChange={setExpectedOn} w={170} />
         <Button type="submit" size="sm" loading={change.isPending && change.variables.orderStatus === 'ordered'}>
           {t('partOrder.markOrdered')}
         </Button>
@@ -88,7 +74,7 @@ export function OrderForm({ workOrderId, line, onDone }: { workOrderId: string; 
           {t('partOrder.haveIt')}
         </Button>
       </Group>
-    </form>
+    </Form>
   );
 }
 
@@ -110,4 +96,47 @@ export function useSupplierNames() {
     queryFn: () => api.get<{ id: string; name: string }[]>('/suppliers'),
   });
   return data?.map((s) => s.name) ?? [];
+}
+
+/** Supplier name, suggesting the shop's earlier suppliers. A new name adds a supplier. */
+export function SupplierInput(props: Omit<AutocompleteProps, 'data'>) {
+  const { t } = useTranslation();
+  const suppliers = useSupplierNames();
+  return <Autocomplete label={t('partOrder.supplier')} placeholder={t('partOrder.supplierPlaceholder')} data={suppliers} maxLength={200} {...props} />;
+}
+
+/** When an ordered part should arrive; optional. */
+export function ExpectedDateInput(props: DateInputProps) {
+  const { t } = useTranslation();
+  return <DateInput label={t('partOrder.expectedOptional')} valueFormat="DD MMM YYYY" clearable {...props} />;
+}
+
+/** A part's name with its catalogue number, if it has one, in grey. */
+export function PartName({ name, sku }: { name: string; sku: string | null }) {
+  return (
+    <>
+      {name} {sku && <Text span size="xs" c="dimmed">{sku}</Text>}
+    </>
+  );
+}
+
+/** The order form, opened as a grey row under the part it is for. */
+export function OrderFormRow({ workOrderId, line, columns, onDone }: { workOrderId: string; line: OrderLine; columns: number; onDone: () => void }) {
+  return (
+    <Table.Tr bg="var(--mantine-color-gray-0)">
+      <Table.Td colSpan={columns}>
+        <OrderForm workOrderId={workOrderId} line={line} onDone={onDone} />
+      </Table.Td>
+    </Table.Tr>
+  );
+}
+
+/** "Order" next to a part that still needs ordering; opens the order form. */
+export function OrderButton({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Button size="xs" variant="default" onClick={onClick}>
+      {t('partOrder.order')}
+    </Button>
+  );
 }
