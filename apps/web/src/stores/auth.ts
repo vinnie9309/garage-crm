@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { api, clearTokens, onSessionEnded, refreshSession, setTokens, storedRefreshToken } from '../api/client';
 import type { Role, User } from '../api/types';
 import { queryClient } from '../lib/queryClient';
+import { identify } from '../lib/sentry';
 
 export interface RegisterShopInput {
   shopName: string;
@@ -22,7 +23,10 @@ interface AuthState {
  */
 export const useAuthStore = create<AuthState>(() => ({ user: undefined }));
 
-const setUser = (user: User | null) => useAuthStore.setState({ user });
+function setUser(user: User | null) {
+  identify(user);
+  useAuthStore.setState({ user });
+}
 const loadMe = async () => setUser(await api.get<User>('/auth/me'));
 
 function endSession() {

@@ -19,6 +19,7 @@ import type { Role } from '../api/types';
 import { logout, useCan, useUser } from '../stores/auth';
 import { promptInstall, useInstallStore } from '../stores/install';
 import { LanguageSwitch, Wordmark } from './common';
+import { CrashBoundary } from './CrashBoundary';
 
 const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'customers' | 'partOrders' | 'parts' | 'invoices' | 'reports' | 'staff'; icon: typeof IconCar; roles?: Role[] }[] = [
   { to: '/', label: 'board', icon: IconLayoutKanban },
@@ -76,7 +77,10 @@ export function Layout() {
       </AppShell.Navbar>
 
       <AppShell.Main>
-        <Outlet />
+        {/* A crashed page keeps the menu; moving to another page clears it. */}
+        <CrashBoundary key={pathname}>
+          <Outlet />
+        </CrashBoundary>
       </AppShell.Main>
     </AppShell>
   );

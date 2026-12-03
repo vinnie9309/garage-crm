@@ -1,14 +1,20 @@
+import { Logger } from '@nestjs/common';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import { Pool } from 'pg';
 import type { DB } from './types';
 
 export const KYSELY = Symbol('KYSELY');
 
+const logger = new Logger('Database');
+
 export function createDb(connectionString = process.env.DATABASE_URL): Kysely<DB> {
   if (!connectionString) throw new Error('DATABASE_URL is not set');
-  return new Kysely<DB>({
-    dialect: new PostgresDialect({ pool: new Pool({ connectionString }) }),
-  });
+  const pool = new Pool({ connectionString });
+  // The server can close an idle connection (a restart, Neon scaling down).
+  // The pool then drops it and opens a new one when needed, but it also emits
+  // 'error', and unhandled, that error would exit the whole API.
+  pool.on('error', (err) => logger.warn(`Idle database connection closed: ${err.message}`));
+  return new Kysely<DB>({ dialect: new PostgresDialect({ pool }) });
 }
 
 /**

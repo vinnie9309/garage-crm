@@ -76,6 +76,9 @@ export function refreshSession(): Promise<boolean> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken }),
     });
+    // A 5xx means the API is down, not that the session is over: keep the token
+    // for when it is back, rather than logging everyone out during an outage.
+    if (res.status >= 500) throw await toApiError(res);
     if (!res.ok) {
       clearTokens();
       return false;
@@ -109,11 +112,14 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
 
   if (res.status === 204) return undefined as T;
+  if (!res.ok) throw await toApiError(res);
+  return (await res.json().catch(() => null)) as T;
+}
+
+/** Reads the API's error body; a response from elsewhere (a proxy's 502) has none, so its code is 'ERROR'. */
+async function toApiError(res: Response) {
   const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new ApiError(res.status, data?.code ?? 'ERROR', data?.message ?? res.statusText, data?.details);
-  }
-  return data as T;
+  return new ApiError(res.status, data?.code ?? 'ERROR', data?.message ?? res.statusText, data?.details);
 }
 
 /** Builds "?a=1&b=2", skipping empty values. */

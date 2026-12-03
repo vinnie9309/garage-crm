@@ -11,16 +11,18 @@ import '@fontsource/unbounded/600.css';
 import './print.css';
 import './i18n';
 
-import { Center, createTheme, Loader, MantineProvider } from '@mantine/core';
+import { Center, createTheme, Loader, MantineProvider, Modal } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
 import { Notifications } from '@mantine/notifications';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useTranslation } from 'react-i18next';
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router';
+import { BrowserRouter, Navigate, Outlet, Route } from 'react-router';
+import { CrashBoundary } from './components/CrashBoundary';
 import { Layout } from './components/Layout';
 import { queryClient } from './lib/queryClient';
+import { initSentry, SentryRoutes } from './lib/sentry';
 import { AppointmentsPage } from './pages/AppointmentsPage';
 import { BoardPage } from './pages/BoardPage';
 import { CustomerPage } from './pages/CustomerPage';
@@ -46,6 +48,9 @@ const theme = createTheme({
   radius: { xs: '2px', sm: '3px', md: '4px', lg: '5px', xl: '5px' },
   fontFamily: 'Onest, system-ui, sans-serif',
   headings: { fontFamily: 'Onest, system-ui, sans-serif' },
+  components: {
+    Modal: Modal.extend({ defaultProps: { centered: true } }), // in the middle of the screen, not near the top
+  },
 });
 
 /** Shows the page only to logged-in users; sends everyone else to /login. */
@@ -70,7 +75,7 @@ function App() {
   return (
     <DatesProvider settings={{ locale: i18n.language, firstDayOfWeek: 1 }}>
       <BrowserRouter>
-        <Routes key={i18n.language}>
+        <SentryRoutes key={i18n.language}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route element={<RequireAuth />}>
@@ -92,12 +97,13 @@ function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Route>
-        </Routes>
+        </SentryRoutes>
       </BrowserRouter>
     </DatesProvider>
   );
 }
 
+initSentry(); // first, so it sees everything that follows
 void initAuth();
 
 createRoot(document.getElementById('root')!).render(
@@ -105,7 +111,9 @@ createRoot(document.getElementById('root')!).render(
     <MantineProvider theme={theme}>
       <Notifications position="top-right" />
       <QueryClientProvider client={queryClient}>
-        <App />
+        <CrashBoundary>
+          <App />
+        </CrashBoundary>
       </QueryClientProvider>
     </MantineProvider>
   </StrictMode>,

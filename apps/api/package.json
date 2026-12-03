@@ -24,6 +24,7 @@
     "@nestjs/platform-express": "^12.6.3",
     "@nestjs/throttler": "^6.8.0",
     "@node-rs/argon2": "^2.2.2",
+    "@sentry/nestjs": "^11.23.0",
     "helmet": "^8.3.0",
     "jose": "^6.2.19",
     "kysely": "^0.29.9",

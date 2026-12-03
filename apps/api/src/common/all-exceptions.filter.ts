@@ -1,4 +1,5 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
 import type { Response } from 'express';
 
 /** Every error response has this shape. */
@@ -25,6 +26,8 @@ const EXCLUSION_MESSAGES: Record<string, string> = {
  * Postgres constraint errors become 4xx instead of 500s, so services can rely
  * on the database's constraints rather than re-checking them first. Postgres
  * error details (which can contain row values) are never sent to clients.
+ * Only 5xx go to Sentry: a 4xx is the caller's mistake (wrong password,
+ * duplicate plate) and would bury the real failures.
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -32,7 +35,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
   catch(exception: unknown, host: ArgumentsHost) {
     const [status, body] = toResponse(exception);
-    if (status >= 500) this.logger.error(exception);
+    if (status >= 500) {
+      this.logger.error(exception);
+      Sentry.captureException(exception);
+    }
     host.switchToHttp().getResponse<Response>().status(status).json(body);
   }
 }

@@ -11,6 +11,15 @@ RUN npm ci
 COPY apps/web ./
 ARG VITE_API_URL
 RUN test -n "$VITE_API_URL" || { echo 'Set VITE_API_URL to the API address, e.g. https://api.example.com' >&2; exit 1; }
+# Error reporting, all optional. The DSN is public: every browser gets it.
+# The auth token uploads source maps. It is a secret, so it is declared only in
+# this build stage: the image that runs is the Caddy stage below, which carries
+# neither this stage's files nor its history.
+ARG VITE_SENTRY_DSN
+ARG SENTRY_AUTH_TOKEN
+ARG SENTRY_ORG
+ARG SENTRY_PROJECT
+ARG RAILWAY_GIT_COMMIT_SHA
 RUN npm run build
 
 # --- Serve them, non-root ---

@@ -1,6 +1,11 @@
 /** Bulgarian, the default language. Other languages must have exactly these keys (see en.ts). */
 export const bg = {
   app: { name: 'CaRM', tagline: 'Сервизът, подреден.' },
+  crash: {
+    title: 'Нещо се обърка',
+    text: 'Грешката е записана и ще я проверим. Презаредете страницата, за да продължите.',
+    reload: 'Презареди',
+  },
   common: {
     save: 'Запази',
     add: 'Добави',
