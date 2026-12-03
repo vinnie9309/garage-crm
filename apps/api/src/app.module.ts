@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { SentryModule } from '@sentry/nestjs/setup';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
 import { TenantInterceptor } from './common/tenant.interceptor';
 import { CONFIG, type Config, ConfigModule } from './config';
@@ -20,6 +21,7 @@ import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
 
 @Module({
   imports: [
+    SentryModule.forRoot(), // names each request's trace after its route
     ConfigModule,
     DatabaseModule,
     ThrottlerModule.forRootAsync({

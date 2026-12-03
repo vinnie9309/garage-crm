@@ -83,7 +83,7 @@ Later phases will add `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET
    - **Networking → Generate Domain**, and put that address in the API service's `CORS_ORIGINS`.
 3. In **Variables**, set `VITE_API_URL` to the API service's address, e.g. `https://carm-api.up.railway.app` (no trailing slash). Railway passes it to the Docker build, which bakes it into the app, so after changing it, **redeploy** the web service. The image refuses to build without it.
 
-The web service needs no secrets: everything in it is sent to every browser anyway.
+The web service needs no secrets, except the optional Sentry token in step 5: everything else in it is sent to every browser anyway.
 
 ### 4. Check it
 ```bash
@@ -91,6 +91,28 @@ curl https://<api-address>/api/v1/health
 # {"status":"ok"}
 ```
 Then open the web service's address in a browser: the login page. If logging in fails and the browser console mentions CORS, the two addresses don't match: compare `VITE_API_URL` with the API's address and `CORS_ORIGINS` with the web's, both without a trailing slash.
+
+### 5. Error reporting (Sentry), optional
+Both apps report errors to [Sentry](https://sentry.io) once they have its address (DSN). Without one they send nothing, so this can wait.
+
+1. Create a Sentry account and choose the **EU data region**: the reports concern Bulgarian shops and their customers.
+2. Create two projects: **NestJS** (for the API) and **React** (for the web app). Each shows a DSN.
+3. On the **API service**, set `SENTRY_DSN` to the NestJS project's DSN.
+4. On the **web service**, set:
+
+| Variable | Value |
+|---|---|
+| `VITE_SENTRY_DSN` | The React project's DSN. It is built into the app, so **redeploy** after changing it. |
+| `SENTRY_AUTH_TOKEN` | Optional. An organization token (Sentry: **Settings → Organization Tokens**). With it, each build uploads its source maps, so stack traces show the real code; the maps are then deleted, so browsers never get them. A secret: only here, never in the repo. |
+| `SENTRY_ORG` | With the token: the organization's slug, as in its Sentry address. |
+| `SENTRY_PROJECT` | With the token: the React project's slug. |
+
+What gets reported:
+- **API:** every 500, errors in the demo clean-up, and crashes outside a request. A 4xx is the caller's mistake (wrong password, duplicate plate), so it is left out.
+- **Web:** code bugs, the crash screen ("Нещо се обърка"), and failed calls the API never answered, such as a 502 from Railway while the API is down. The API reports its own 500s.
+- **Traces:** in production, one request and one page change in five are traced (in development, all of them). Page changes and redirects show up there, and a browser trace links to the API request behind it.
+
+Each report carries the user's id, role and shop id: no names, emails, request bodies, query strings or database values. Each deploy's commit is its release, so Sentry can tell which deploy brought an error.
 
 ### Moving from one container to two
 Until this change, the API image also served the web app. To switch without the site being down:

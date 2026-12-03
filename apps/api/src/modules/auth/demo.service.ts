@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
 import { Kysely, sql } from 'kysely';
 import { KYSELY } from '../../db/database';
 import type { DB } from '../../db/types';
@@ -34,7 +35,10 @@ export class DemoService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     this.timer = setInterval(() => {
-      this.prune(DEMO_MAX_SHOPS).catch((err) => this.logger.error(err));
+      this.prune(DEMO_MAX_SHOPS).catch((err) => {
+        this.logger.error(err);
+        Sentry.captureException(err); // no request around it, so nothing else would report it
+      });
     }, CLEANUP_EVERY_MS);
     this.timer.unref();
   }

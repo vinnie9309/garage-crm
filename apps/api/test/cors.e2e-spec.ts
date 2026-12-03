@@ -12,10 +12,10 @@ describe('CORS', () => {
         .options('/api/v1/auth/login')
         .set('Origin', WEB)
         .set('Access-Control-Request-Method', 'POST')
-        .set('Access-Control-Request-Headers', 'content-type,authorization')
+        .set('Access-Control-Request-Headers', 'content-type,authorization,sentry-trace,baggage')
         .expect(204);
       expect(preflight.headers['access-control-allow-origin']).toBe(WEB);
-      expect(preflight.headers['access-control-allow-headers']).toBe('Content-Type,Authorization');
+      expect(preflight.headers['access-control-allow-headers']).toBe('Content-Type,Authorization,sentry-trace,baggage');
       expect(preflight.headers['access-control-allow-credentials']).toBeUndefined();
 
       const other = await api(app).get('/api/v1/health').set('Origin', 'https://other.example.com').expect(200);

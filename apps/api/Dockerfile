@@ -24,4 +24,5 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
   CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/v1/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 # Migrations are a separate release step: `npm run migrate:prod`
-CMD ["node", "dist/main.js"]
+# --enable-source-maps: error stack traces (and Sentry) point at the .ts source lines.
+CMD ["node", "--enable-source-maps", "dist/main.js"]

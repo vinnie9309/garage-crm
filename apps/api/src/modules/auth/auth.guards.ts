@@ -1,5 +1,6 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import * as Sentry from '@sentry/nestjs';
 import type { Request } from 'express';
 import type { UserRole } from '../../db/types';
 import { IS_PUBLIC, ROLES } from './auth-user';
@@ -22,6 +23,9 @@ export class AuthGuard implements CanActivate {
     const user = scheme === 'Bearer' && token ? await this.tokens.verifyAccessToken(token) : null;
     if (!user) throw new UnauthorizedException();
     req.user = user;
+    // Ids only, no names or emails: enough to see whom an error hit.
+    Sentry.setUser({ id: user.userId });
+    Sentry.setTags({ shop_id: user.shopId, role: user.role });
     return true;
   }
 }
