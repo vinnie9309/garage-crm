@@ -123,7 +123,7 @@ export function PartName({ name, sku }: { name: string; sku: string | null }) {
 /** The order form, opened as a grey row under the part it is for. */
 export function OrderFormRow({ workOrderId, line, columns, onDone }: { workOrderId: string; line: OrderLine; columns: number; onDone: () => void }) {
   return (
-    <Table.Tr bg="var(--mantine-color-gray-0)">
+    <Table.Tr bg="var(--mantine-color-default-hover)">
       <Table.Td colSpan={columns}>
         <OrderForm workOrderId={workOrderId} line={line} onDone={onDone} />
       </Table.Td>

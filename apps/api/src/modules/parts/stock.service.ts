@@ -75,6 +75,26 @@ export class StockService {
     await this.record(lines.map((l) => ({ part_id: l.id, qty_delta: -l.qty, reason: 'work_order' as const, work_order_id: workOrderId })));
   }
 
+  /** Puts a reopened work order's parts back into stock: the reverse of consumeForWorkOrder. */
+  async returnForWorkOrder(workOrderId: string) {
+    const lines = await this.tenantDb.trx
+      .selectFrom('part_lines')
+      .innerJoin('parts', 'parts.id', 'part_lines.part_id')
+      .select(['parts.id', 'part_lines.qty'])
+      .where('part_lines.work_order_id', '=', workOrderId)
+      .orderBy('parts.id')
+      .forUpdate('parts')
+      .execute();
+    if (lines.length === 0) return;
+
+    await sql`
+      UPDATE parts SET qty_on_hand = parts.qty_on_hand + pl.qty
+      FROM part_lines pl
+      WHERE pl.part_id = parts.id AND pl.work_order_id = ${workOrderId}
+    `.execute(this.tenantDb.trx);
+    await this.record(lines.map((l) => ({ part_id: l.id, qty_delta: l.qty, reason: 'work_order' as const, work_order_id: workOrderId })));
+  }
+
   private async record(
     movements: { part_id: string; qty_delta: number; reason: 'purchase' | 'adjustment' | 'work_order'; work_order_id?: string }[],
   ) {

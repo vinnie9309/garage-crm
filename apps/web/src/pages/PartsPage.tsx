@@ -1,20 +1,23 @@
 import { Badge, Button, Group, Menu, Modal, NumberInput, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconDots } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import type { Part } from '../api/types';
-import { AddButton, Form, LoadMore, PageHeader, QueryState, SearchInput } from '../components/common';
-import { TableCard, TextCell } from '../components/tables';
+import { AddButton, Form, LoadMore, MoreButton, PageHeader, QueryState, SearchInput } from '../components/common';
+import { SortTh, TableCard, TextCell } from '../components/tables';
 import { showError, showSuccess } from '../lib/errors';
 import { formatMoney, toCents } from '../lib/format';
+import { sortParams, useSort } from '../lib/sort';
 import { useList } from '../lib/useList';
 import { useSearch } from '../lib/useSearch';
 import { useCan } from '../stores/auth';
 
 type StockAction = { part: Part; kind: 'receive' | 'adjust' };
+
+/** How each column sorts; the API does the sorting, so every page follows it. */
+const SORTS = { price: 'number', cost: 'number' } as const;
 
 export function PartsPage() {
   const { t } = useTranslation();
@@ -22,7 +25,8 @@ export function PartsPage() {
   const canEdit = can('owner', 'advisor');
   const { search, setSearch, q } = useSearch();
   const [lowStock, setLowStock] = useState(false);
-  const list = useList<Part>('/parts', { q, lowStock: lowStock || undefined });
+  const sorting = useSort(SORTS);
+  const list = useList<Part>('/parts', { q, lowStock: lowStock || undefined, ...sortParams(sorting.sort) });
   const [newOpen, newModal] = useDisclosure();
   const [stockAction, setStockAction] = useState<StockAction | null>(null);
 
@@ -41,8 +45,8 @@ export function PartsPage() {
             <Table.Tr>
               <Table.Th>{t('part.sku')}</Table.Th>
               <Table.Th>{t('part.name')}</Table.Th>
-              <Table.Th ta="right">{t('part.price')}</Table.Th>
-              <Table.Th ta="right">{t('part.cost')}</Table.Th>
+              <SortTh column="price" ta="right" {...sorting}>{t('part.price')}</SortTh>
+              <SortTh column="cost" ta="right" {...sorting}>{t('part.cost')}</SortTh>
               <Table.Th ta="right">{t('part.inStock')}</Table.Th>
               {canEdit && <Table.Th />}
             </Table.Tr>
@@ -84,9 +88,7 @@ function StockMenu({ onPick }: { onPick: (kind: StockAction['kind']) => void }) 
   return (
     <Menu position="bottom-end">
       <Menu.Target>
-        <Button variant="subtle" size="compact-sm" aria-label={t('part.actions')}>
-          <IconDots size={16} />
-        </Button>
+        <MoreButton aria-label={t('part.actions')} />
       </Menu.Target>
       <Menu.Dropdown>
         <Menu.Item onClick={() => onPick('receive')}>{t('part.receive')}</Menu.Item>

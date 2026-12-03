@@ -1,6 +1,22 @@
-import { ActionIcon, Alert, Badge, Button, Center, Group, Loader, SegmentedControl, Text, TextInput, type TextInputProps, Title } from '@mantine/core';
-import { IconPencil, IconPlus, IconSearch, IconTrash } from '@tabler/icons-react';
-import type { FormEvent, ReactNode } from 'react';
+import {
+  ActionIcon,
+  type ActionIconProps,
+  Alert,
+  Badge,
+  Button,
+  Center,
+  Group,
+  Loader,
+  SegmentedControl,
+  Text,
+  TextInput,
+  type TextInputProps,
+  Title,
+  useComputedColorScheme,
+  useMantineColorScheme,
+} from '@mantine/core';
+import { IconDots, IconMoon, IconPencil, IconPlus, IconSearch, IconSun, IconTrash } from '@tabler/icons-react';
+import type { ComponentPropsWithRef, CSSProperties, FormEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/client';
 import type { AppointmentStatus, InvoiceStatus, PartOrderStatus, WorkOrderStatus } from '../api/types';
@@ -92,6 +108,30 @@ export function LanguageSwitch() {
       value={i18n.language}
       onChange={(lng) => i18n.changeLanguage(lng)}
     />
+  );
+}
+
+/** Switches between light and dark. Until it is clicked, the app follows the device. */
+export function ColorSchemeToggle() {
+  const { t } = useTranslation();
+  const { setColorScheme } = useMantineColorScheme();
+  const dark = useComputedColorScheme('light') === 'dark';
+  return (
+    <ActionIcon variant="default" size="lg" onClick={() => setColorScheme(dark ? 'light' : 'dark')} aria-label={t(dark ? 'common.lightMode' : 'common.darkMode')}>
+      {dark ? <IconSun size={18} /> : <IconMoon size={18} />}
+    </ActionIcon>
+  );
+}
+
+/** Grey fill and a border, so the button is easy to spot; hover stays the subtle one. */
+const MORE_STYLE = { '--ai-bg': 'var(--mantine-color-gray-light)', '--ai-bd': '1px solid var(--mantine-color-default-border)' } as CSSProperties;
+
+/** The "⋯" button that opens a row's or card's menu. Pass it as the child of Menu.Target. */
+export function MoreButton(props: ActionIconProps & ComponentPropsWithRef<'button'>) {
+  return (
+    <ActionIcon variant="subtle" color="gray" style={MORE_STYLE} {...props}>
+      <IconDots size={16} />
+    </ActionIcon>
   );
 }
 

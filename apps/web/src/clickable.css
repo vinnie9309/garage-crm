@@ -1,0 +1,28 @@
+/*
+ * Links: darker on hover (the colours are in theme.ts), and only as wide as their
+ * text, so a link in a column (a card, a form) doesn't take the whole row.
+ */
+.mantine-Anchor-root {
+  width: fit-content;
+}
+
+.mantine-Anchor-root:hover {
+  color: var(--carm-anchor-hover);
+}
+
+/* A sortable column header: the label and its arrow, darker on hover like links. */
+.carm-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+  color: inherit;
+}
+
+.carm-sort[data-align='right'] {
+  flex-direction: row-reverse;
+}
+
+.carm-sort:hover {
+  color: var(--carm-anchor-hover);
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionsFor, flowStep, isEditable } from './workOrderFlow';
+import { actionsFor, flowStep, isEditable, workLabel } from './workOrderFlow';
 
 describe('actionsFor', () => {
   it('gives staff cancel beside approve on a draft, approve as the main action', () => {
@@ -16,10 +16,25 @@ describe('actionsFor', () => {
     expect(actionsFor('draft', 'mechanic').main).toBeUndefined();
     expect(actionsFor('done', 'owner').main).toBeUndefined();
   });
+  it('lets staff step back from each stage, but not mechanics', () => {
+    expect(actionsFor('approved', 'advisor').back?.to).toBe('draft');
+    expect(actionsFor('in_progress', 'owner').back?.to).toBe('approved');
+    expect(actionsFor('done', 'advisor').back?.to).toBe('in_progress');
+    expect(actionsFor('draft', 'owner').back).toBeUndefined();
+    expect(actionsFor('done', 'mechanic').back).toBeUndefined();
+  });
   it('pauses as a secondary action while in progress', () => {
     const { others, main } = actionsFor('in_progress', 'mechanic');
     expect(others.map((a) => a.to)).toEqual(['waiting']);
     expect(main?.to).toBe('done');
+  });
+});
+
+describe('workLabel', () => {
+  it('calls the work planned in the offer, and done once finished', () => {
+    expect(workLabel('draft')).toBe('workPlanned');
+    expect(['approved', 'in_progress', 'waiting', 'cancelled'].map((s) => workLabel(s as never))).toEqual(['work', 'work', 'work', 'work']);
+    expect([workLabel('done'), workLabel('invoiced')]).toEqual(['workDone', 'workDone']);
   });
 });
 

@@ -178,6 +178,37 @@ describe('work orders', () => {
     await as(shop.accessToken).patch(`/work-orders/${order.id}`, { version, diagnosis: 'late edit' }).expect(409);
   });
 
+  it('steps back one stage at a time, and a reopened order puts its parts back into stock', async () => {
+    const o = as(shop.accessToken);
+    const mechanic = await addStaff(app, shop, 'mechanic');
+    const pads = await newPart(shop, 'PADS-BACK', 5);
+    const order = await newOrder();
+    await o.post(`/work-orders/${order.id}/labor-lines`, { description: 'Pads', hours: 1, rateCents: 6000, mechanicId: mechanic.id }).expect(201);
+    await o.post(`/work-orders/${order.id}/part-lines`, { partId: pads, qty: 2 }).expect(201);
+    const read = async () => (await o.get(`/work-orders/${order.id}`).expect(200)).body;
+
+    // Withdrawing an approval forgets the approved total.
+    let version = await moveTo(shop.accessToken, order.id, 1, 'approved');
+    expect((await read()).approvedTotalCents).not.toBeNull();
+    version = await moveTo(shop.accessToken, order.id, version, 'draft');
+    expect((await read()).approvedTotalCents).toBeNull();
+
+    version = await moveTo(shop.accessToken, order.id, version, 'approved', 'in_progress', 'approved', 'in_progress', 'done');
+    expect(await stockOf(pads)).toBe(3);
+
+    // Only the front desk reopens a finished order.
+    await as(mechanic.accessToken).post(`/work-orders/${order.id}/transition`, { to: 'in_progress', version }).expect(403);
+    version = await moveTo(shop.accessToken, order.id, version, 'in_progress');
+    expect(await stockOf(pads)).toBe(5);
+    expect((await read()).completedAt).toBeNull();
+
+    // Open again: lines can change, and finishing takes the new quantities.
+    await o.post(`/work-orders/${order.id}/part-lines`, { partId: pads, qty: 1 }).expect(201);
+    await o.post(`/work-orders/${order.id}/labor-lines`, { description: 'Missed job', hours: 0.5, rateCents: 6000 }).expect(201);
+    await moveTo(shop.accessToken, order.id, version, 'done');
+    expect(await stockOf(pads)).toBe(2);
+  });
+
   it('refuses to complete without enough stock, and changes nothing', async () => {
     const plenty = await newPart(shop, 'OIL-1L', 10);
     const scarce = await newPart(shop, 'SENSOR-X', 1);

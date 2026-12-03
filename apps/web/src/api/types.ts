@@ -18,6 +18,8 @@ export interface User {
   fullName: string;
   role: Role;
   active: boolean;
+  /** Deleted people stay in the list only so past work can show their names. */
+  deleted: boolean;
   createdAt: string;
 }
 

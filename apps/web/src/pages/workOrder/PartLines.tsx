@@ -8,6 +8,7 @@ import { Form, RemoveButton } from '../../components/common';
 import { ExpectedDateInput, OrderButton, OrderFormRow, OrderStatus, PartName, ReceivedButton, SupplierInput } from '../../components/partOrders';
 import { PartPicker } from '../../components/pickers';
 import { ScrollTable, TextCell } from '../../components/tables';
+import { confirmDanger } from '../../lib/confirm';
 import { showError } from '../../lib/errors';
 import { formatMoney, toCents } from '../../lib/format';
 import { useFields } from '../../lib/useFields';
@@ -59,7 +60,15 @@ export function PartLines({ wo, canEdit, isOffer, onChanged }: { wo: WorkOrderDe
                 )}
                 {canEdit && (
                   <Table.Td>
-                    <RemoveButton onClick={() => remove.mutate(l.id)} />
+                    <RemoveButton
+                      onClick={() =>
+                        confirmDanger({
+                          message: t('workOrder.confirmRemoveLine', { name: l.name }),
+                          confirmLabel: t('common.removeLine'),
+                          onConfirm: () => remove.mutate(l.id),
+                        })
+                      }
+                    />
                   </Table.Td>
                 )}
               </Table.Tr>

@@ -1,13 +1,13 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { type Selectable, sql } from 'kysely';
+import { type RawBuilder, type Selectable, sql } from 'kysely';
 import { z } from 'zod';
-import { decodeCursor, toPage } from '../../common/pagination';
+import { sortedBy, toPage } from '../../common/pagination';
 import { TenantDb } from '../../db/tenant-db';
 import type { Invoices } from '../../db/types';
 import type { AuthUser } from '../auth/auth-user';
 import { partLinesQuery, WorkOrdersService } from '../work-orders/work-orders.service';
 import { laborNetCents, partNetCents, totals, vatCents } from './invoice-math';
-import type { CreatePaymentInput, ListInvoicesInput } from './invoices.schemas';
+import type { CreatePaymentInput, INVOICE_SORTS, ListInvoicesInput } from './invoices.schemas';
 
 const COLUMNS = [
   'id', 'number', 'status', 'work_order_id', 'issued_at', 'subtotal_cents', 'vat_cents', 'total_cents', 'created_at', 'updated_at',
@@ -16,6 +16,13 @@ type InvoiceRow = Pick<Selectable<Invoices>, (typeof COLUMNS)[number]>;
 
 /** Sum of an invoice's payments, as a correlated subquery column. */
 const paidCents = sql<number>`(SELECT COALESCE(SUM(p.amount_cents), 0)::int FROM payments p WHERE p.invoice_id = invoices.id)`;
+
+/** What each sortable column sorts by. */
+const SORTS: Record<(typeof INVOICE_SORTS)[number], RawBuilder<unknown>> = {
+  issued: sql`number`,
+  total: sql`total_cents`,
+  owed: sql`CASE WHEN status = 'void' THEN 0 ELSE total_cents - ${paidCents} END`, // as balanceCents shows it
+};
 
 /**
  * Invoices are never deleted or edited: a mistake is fixed by voiding the
@@ -77,21 +84,18 @@ export class InvoicesService {
     return this.get(invoice.id);
   }
 
-  /** Newest first (by number). */
-  async list({ status, workOrderId, limit, cursor }: ListInvoicesInput) {
+  /** Newest first (by number) unless another sort is asked for. */
+  async list({ status, workOrderId, sort, dir, limit, cursor }: ListInvoicesInput) {
     let query = this.tenantDb.trx
       .selectFrom('invoices')
       .select(COLUMNS)
       .select(paidCents.as('paid_cents'))
-      .orderBy('number', 'desc')
+      .select(SORTS[sort].as('sort_key'))
       .limit(limit + 1);
     if (status) query = query.where('status', '=', status);
     if (workOrderId) query = query.where('work_order_id', '=', workOrderId);
-    if (cursor) {
-      const [number] = decodeCursor(cursor, z.tuple([z.number().int()]));
-      query = query.where('number', '<', number);
-    }
-    return toPage(await query.execute(), limit, (r) => [r.number], (r) => toDto(r, r.paid_cents));
+    query = sortedBy(query, SORTS[sort], dir, cursor);
+    return toPage(await query.execute(), limit, (r) => [r.sort_key, r.id], (r) => toDto(r, r.paid_cents));
   }
 
   /** Everything needed to print the invoice: seller, buyer, vehicle, lines, payments. */

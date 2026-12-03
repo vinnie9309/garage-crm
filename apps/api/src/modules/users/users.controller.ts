@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import type { z } from 'zod';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { Roles } from '../auth/auth-user';
@@ -27,5 +27,12 @@ export class UsersController {
     @Body(new ZodValidationPipe(UpdateUserSchema)) body: z.output<typeof UpdateUserSchema>,
   ) {
     return this.users.update(id, body);
+  }
+
+  @Delete(':id')
+  @Roles('owner')
+  @HttpCode(204)
+  remove(@Param('id', ParseUUIDPipe) id: string) {
+    return this.users.remove(id);
   }
 }

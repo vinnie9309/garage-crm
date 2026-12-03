@@ -140,7 +140,11 @@ export class WorkOrdersService {
     return toDto(row);
   }
 
-  /** Moves the order along its lifecycle. Completing it takes its parts out of stock. */
+  /**
+   * Moves the order along its lifecycle, forward or one step back. Completing it takes its
+   * parts out of stock; reopening a done order (front desk only) puts them back, to be taken
+   * again when it's done. Going back to an offer forgets the approved total.
+   */
   async transition(id: string, { to, version, reason }: TransitionInput, user: AuthUser) {
     const current = await this.lock(id, user, version);
     if (!canTransition(current.status, to)) {
@@ -150,8 +154,11 @@ export class WorkOrdersService {
       });
     }
     if (!roleMaySet(user.role, to)) throw new ForbiddenException(`Mechanics cannot set a work order to ${to}`);
+    const reopening = current.status === 'done';
+    if (reopening && user.role === 'mechanic') throw new ForbiddenException('Mechanics cannot reopen a finished work order');
 
     if (to === 'done') await this.stock.consumeForWorkOrder(id);
+    if (reopening) await this.stock.returnForWorkOrder(id);
     // Remember what the customer agreed to, so later changes to the total stand out.
     const approvedTotal = to === 'approved' ? await this.totalCents(id) : undefined;
 
@@ -162,7 +169,9 @@ export class WorkOrdersService {
         version: eb('version', '+', 1),
         waiting_reason: to === 'waiting' ? reason || null : null,
         ...(to === 'done' && { completed_at: sql<Date>`now()` }),
+        ...(reopening && { completed_at: null }),
         ...(approvedTotal !== undefined && { approved_total_cents: approvedTotal }),
+        ...(to === 'draft' && { approved_total_cents: null }),
       }))
       .where('id', '=', id)
       .returning(COLUMNS)

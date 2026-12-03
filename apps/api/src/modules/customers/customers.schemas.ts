@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PageQuery } from '../../common/pagination';
+import { PageQuery, sortParams } from '../../common/pagination';
 
 const fields = {
   type: z.enum(['person', 'company']),
@@ -19,7 +19,10 @@ export const UpdateCustomerSchema = z
   .refine((v) => Object.keys(v).length > 0, 'Provide at least one field to change');
 export type UpdateCustomerInput = z.output<typeof UpdateCustomerSchema>;
 
+export const CUSTOMER_SORTS = ['name'] as const;
+
 export const ListCustomersQuery = PageQuery.extend({
+  ...sortParams(CUSTOMER_SORTS, 'name', 'asc'),
   /** Matches name, phone, email or VAT number (case-insensitive, anywhere in the value). */
   q: z.string().trim().min(1).max(100).optional(),
 });

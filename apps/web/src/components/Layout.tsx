@@ -18,7 +18,7 @@ import { NavLink as RouterLink, Outlet, useLocation } from 'react-router';
 import type { Role } from '../api/types';
 import { logout, useCan, useUser } from '../stores/auth';
 import { promptInstall, useInstallStore } from '../stores/install';
-import { LanguageSwitch, Wordmark } from './common';
+import { ColorSchemeToggle, LanguageSwitch, Wordmark } from './common';
 import { CrashBoundary } from './CrashBoundary';
 
 const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'customers' | 'partOrders' | 'parts' | 'invoices' | 'reports' | 'staff'; icon: typeof IconCar; roles?: Role[] }[] = [
@@ -51,6 +51,7 @@ export function Layout() {
           </Group>
           <Group gap="sm">
             <LanguageSwitch />
+            <ColorSchemeToggle />
             <Text size="sm" visibleFrom="xs">
               {user.fullName} · <Text span c="dimmed">{t(`roles.${user.role}`)}</Text>
             </Text>
@@ -76,7 +77,7 @@ export function Layout() {
         <InstallLink onClick={close} />
       </AppShell.Navbar>
 
-      <AppShell.Main>
+      <AppShell.Main bg="var(--carm-page)">
         {/* A crashed page keeps the menu; moving to another page clears it. */}
         <CrashBoundary key={pathname}>
           <Outlet />

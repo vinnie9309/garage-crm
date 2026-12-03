@@ -1,13 +1,13 @@
 import { Center, Group, Paper, Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LanguageSwitch, Wordmark } from './common';
+import { ColorSchemeToggle, LanguageSwitch, Wordmark } from './common';
 
 /** The centred card used by the login and register pages. */
 export function AuthCard({ subtitle, children }: { subtitle: string; children: ReactNode }) {
   const { t } = useTranslation();
   return (
-    <Center mih="100vh" bg="gray.0" p="md">
+    <Center mih="100vh" bg="var(--carm-page)" p="md">
       <Paper withBorder shadow="sm" p="xl" w={400}>
         <Stack>
           <Group justify="space-between">
@@ -17,7 +17,10 @@ export function AuthCard({ subtitle, children }: { subtitle: string; children: R
                 {t('app.tagline')}
               </Text>
             </div>
-            <LanguageSwitch />
+            <Group gap="xs">
+              <LanguageSwitch />
+              <ColorSchemeToggle />
+            </Group>
           </Group>
           <Text c="dimmed" size="sm">
             {subtitle}

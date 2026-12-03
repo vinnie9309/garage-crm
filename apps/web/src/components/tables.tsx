@@ -1,5 +1,7 @@
-import { Card, Table, type TableProps, type TableTdProps, type TableTrProps, Text } from '@mantine/core';
+import { Card, Table, type TableProps, type TableTdProps, type TableTrProps, Text, UnstyledButton } from '@mantine/core';
+import { IconChevronDown, IconChevronUp, IconSelector } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
+import type { Sort } from '../lib/sort';
 import { useNavigate } from 'react-router';
 
 /** A table that scrolls sideways on screens narrower than `minWidth`, instead of being cut off. */
@@ -44,4 +46,27 @@ export function TextCell(props: TableTdProps) {
 export function LinkRow({ to, ...props }: TableTrProps & { to: string }) {
   const navigate = useNavigate();
   return <Table.Tr style={{ cursor: 'pointer' }} onClick={() => navigate(to)} {...props} />;
+}
+
+/**
+ * A column header that sorts the table by `column` when clicked. The arrow shows
+ * the direction; unsorted columns show a faint up-down mark.
+ */
+export function SortTh<K extends string>({ column, sort, onSort, ta, children }: {
+  column: K;
+  sort: Sort<K> | null;
+  onSort: (column: K) => void;
+  ta?: 'right';
+  children: ReactNode;
+}) {
+  const dir = sort?.key === column ? sort.dir : undefined;
+  const Icon = !dir ? IconSelector : dir === 'asc' ? IconChevronUp : IconChevronDown;
+  return (
+    <Table.Th ta={ta} aria-sort={dir ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+      <UnstyledButton className="carm-sort" data-align={ta} onClick={() => onSort(column)}>
+        {children}
+        <Icon size={14} opacity={dir ? 1 : 0.4} aria-hidden />
+      </UnstyledButton>
+    </Table.Th>
+  );
 }

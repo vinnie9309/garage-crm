@@ -7,15 +7,24 @@ import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { api, query } from '../api/client';
 import { PageHeader, QueryState } from '../components/common';
-import { ScrollTable, TextCell } from '../components/tables';
+import { ScrollTable, SortTh, TextCell } from '../components/tables';
 import { formatMoney } from '../lib/format';
 import { monthsInRange } from '../lib/reports';
+import { type SortColumn, useSortedRows } from '../lib/sort';
 
 interface MonthRow { month: string; invoices: number; netCents: number; vatCents: number; totalCents: number; runningTotalCents: number }
 interface MechanicRow { mechanicId: string; name: string; hours: number; laborNetCents: number; rank: number; sharePct: number }
 interface UtilisationRow { mechanicId: string; name: string; bookedHours: number; billedHours: number; utilisationPct: number | null }
 /** partId is null for parts typed onto work orders, which are grouped by name and number. */
 interface PartRow { partId: string | null; sku: string | null; name: string; qty: number; revenueCents: number; sharePct: number }
+
+const MECHANIC_SORTS = {
+  net: { type: 'number', value: (m) => m.laborNetCents },
+} satisfies Record<string, SortColumn<MechanicRow>>;
+
+const PART_SORTS = {
+  revenue: { type: 'number', value: (p) => p.revenueCents },
+} satisfies Record<string, SortColumn<PartRow>>;
 
 const MONTH_WIDTH = 64;
 const Y_AXIS_WIDTH = 90;
@@ -40,6 +49,8 @@ export function ReportsPage() {
   const mechanics = useReport<MechanicRow>('/reports/revenue', range + '&groupBy=mechanic', ready);
   const utilisation = useReport<UtilisationRow>('/reports/mechanic-utilisation', range, ready);
   const parts = useReport<PartRow>('/reports/top-parts', range, ready);
+  const { rows: mechanicRows, ...mechanicSort } = useSortedRows(mechanics.data?.items, MECHANIC_SORTS);
+  const { rows: partRows, ...partSort } = useSortedRows(parts.data?.items, PART_SORTS);
   const months = monthly.data && from && to ? monthsInRange(monthly.data.items, from, to) : [];
 
   // A long range opens on its latest months; earlier ones are a scroll to the left.
@@ -76,8 +87,8 @@ export function ReportsPage() {
                   xAxisProps={{ interval: 0 }} // every month's label, none skipped
                   type="stacked"
                   series={[
-                    { name: 'net', label: t('common.net'), color: 'indigo.6' },
-                    { name: 'vat', label: t('common.vat'), color: 'indigo.2' },
+                    { name: 'net', label: t('common.net'), color: 'var(--carm-chart-net)' },
+                    { name: 'vat', label: t('common.vat'), color: 'var(--carm-chart-vat)' },
                   ]}
                   valueFormatter={(v) => formatMoney(Math.round(v * 100))}
                   yAxisProps={{ width: Y_AXIS_WIDTH }} // room for "16 000,00 €"
@@ -97,12 +108,12 @@ export function ReportsPage() {
                     <Table.Th>#</Table.Th>
                     <Table.Th>{t('fields.mechanic')}</Table.Th>
                     <Table.Th ta="right">{t('report.hours')}</Table.Th>
-                    <Table.Th ta="right">{t('common.net')}</Table.Th>
+                    <SortTh column="net" ta="right" {...mechanicSort}>{t('common.net')}</SortTh>
                     <Table.Th ta="right">{t('report.share')}</Table.Th>
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
-                  {mechanics.data?.items.map((m) => (
+                  {mechanicRows.map((m) => (
                     <Table.Tr key={m.mechanicId}>
                       <Table.Td>{m.rank}</Table.Td>
                       <Table.Td>{m.name}</Table.Td>
@@ -156,12 +167,12 @@ export function ReportsPage() {
                     <Table.Th>{t('part.sku')}</Table.Th>
                     <Table.Th>{t('workOrder.part')}</Table.Th>
                     <Table.Th ta="right">{t('report.sold')}</Table.Th>
-                    <Table.Th ta="right">{t('report.revenue')}</Table.Th>
+                    <SortTh column="revenue" ta="right" {...partSort}>{t('report.revenue')}</SortTh>
                     <Table.Th ta="right">{t('report.partsShare')}</Table.Th>
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
-                  {parts.data?.items.map((p) => (
+                  {partRows.map((p) => (
                     <Table.Tr key={p.partId ?? `${p.name}|${p.sku}`}>
                       <Table.Td ff="monospace">{p.sku ?? '—'}</Table.Td>
                       <TextCell>{p.name}</TextCell>
