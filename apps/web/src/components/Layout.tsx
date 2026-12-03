@@ -1,9 +1,10 @@
-import { AppShell, Burger, Button, Group, NavLink, Text } from '@mantine/core';
+import { AppShell, Burger, Button, Group, Modal, NavLink, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
   IconCalendar,
   IconCar,
   IconChartBar,
+  IconDownload,
   IconFileInvoice,
   IconLayoutKanban,
   IconLogout,
@@ -16,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { NavLink as RouterLink, Outlet, useLocation } from 'react-router';
 import type { Role } from '../api/types';
 import { useAuth, useUser } from '../auth/AuthContext';
+import { useInstall } from '../lib/install';
 import { LanguageSwitch, Wordmark } from './common';
 
 const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'customers' | 'partOrders' | 'parts' | 'invoices' | 'reports' | 'staff'; icon: typeof IconCar; roles?: Role[] }[] = [
@@ -70,11 +72,38 @@ export function Layout() {
             onClick={close}
           />
         ))}
+        <InstallLink onClick={close} />
       </AppShell.Navbar>
 
       <AppShell.Main>
         <Outlet />
       </AppShell.Main>
     </AppShell>
+  );
+}
+
+/** "Install the app" at the bottom of the menu, shown only where the browser can install it. */
+function InstallLink({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation();
+  const { installWay, prompt } = useInstall();
+  const [iosHelp, { open, close }] = useDisclosure();
+  if (!installWay) return null;
+
+  return (
+    <>
+      <NavLink
+        mt="auto"
+        label={t('install.button')}
+        leftSection={<IconDownload size={18} />}
+        onClick={() => {
+          onClick();
+          if (installWay === 'prompt') void prompt();
+          else open();
+        }}
+      />
+      <Modal opened={iosHelp} onClose={close} title={t('install.iosTitle')}>
+        <Text size="sm">{t('install.iosSteps')}</Text>
+      </Modal>
+    </>
   );
 }

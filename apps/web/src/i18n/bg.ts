@@ -35,6 +35,11 @@ export const bg = {
     staff: 'Служители',
     logout: 'Изход',
   },
+  install: {
+    button: 'Инсталирай приложението',
+    iosTitle: 'Инсталиране на iPhone или iPad',
+    iosSteps: 'В Safari натиснете „Сподели“, после „Добави към началния екран“. CaRM ще се отваря от иконата, като приложение.',
+  },
   roles: { owner: 'Собственик', advisor: 'Сервизен консултант', mechanic: 'Механик' },
   status: {
     workOrder: {

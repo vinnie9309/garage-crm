@@ -37,6 +37,11 @@ export const en: typeof bg = {
     staff: 'Staff',
     logout: 'Log out',
   },
+  install: {
+    button: 'Install the app',
+    iosTitle: 'Install on iPhone or iPad',
+    iosSteps: 'In Safari, tap Share, then "Add to Home Screen". CaRM then opens from its icon, like an app.',
+  },
   roles: { owner: 'Owner', advisor: 'Service advisor', mechanic: 'Mechanic' },
   status: {
     workOrder: {
