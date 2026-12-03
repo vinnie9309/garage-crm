@@ -6,7 +6,7 @@
 
 A CRM/ERP for car repair shops: customers, vehicles, work orders, parts inventory, invoicing and appointments. Built with NestJS, Kysely and PostgreSQL, with a React frontend.
 
-**Live:** https://garage-crm-production-c5515388.up.railway.app (API health: [/api/v1/health](https://garage-crm-production-c5515388.up.railway.app/api/v1/health))
+**Live:** https://garage-web-production-11a18c2e.up.railway.app (API health: [/api/v1/health](https://garage-api-production-c5515388.up.railway.app/api/v1/health))
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the data model, transaction flows and roadmap, and [docs/DEPLOY.md](docs/DEPLOY.md) for hosting (Neon + Railway, Docker, GitHub Actions).
 

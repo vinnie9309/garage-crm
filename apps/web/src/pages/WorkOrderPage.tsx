@@ -324,57 +324,59 @@ function LaborLines({ wo, canEdit, isOffer, onChanged, onError }: {
   return (
     <Card withBorder>
       <Title order={5} mb="sm">{isOffer ? t('workOrder.offerLabour') : t('workOrder.labour')}</Title>
-      <Table>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>{t('workOrder.work')}</Table.Th>
-            {!isOffer && <Table.Th>{t('fields.mechanic')}</Table.Th>}
-            <Table.Th ta="right">{t('workOrder.hours')}</Table.Th>
-            <Table.Th ta="right">{t('workOrder.rate')}</Table.Th>
-            <Table.Th ta="right">{t('common.net')}</Table.Th>
-            {canEdit && <Table.Th />}
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {wo.laborLines.map((l) => (
-            <Table.Tr key={l.id}>
-              <Table.Td>{l.description}</Table.Td>
-              {!isOffer && (
-                <Table.Td>
-                  {canEdit ? (
-                    <Select
-                      size="xs"
-                      placeholder={t('mechanic.placeholder')}
-                      data={mechanics.map((m) => ({ value: m.id, label: m.fullName }))}
-                      value={l.mechanicId}
-                      onChange={(mechanicId) => assign.mutate({ lineId: l.id, mechanicId })}
-                      clearable
-                      w={170}
-                    />
-                  ) : (
-                    nameOf(l.mechanicId)
-                  )}
-                </Table.Td>
-              )}
-              <Table.Td ta="right">{l.hours}</Table.Td>
-              <Table.Td ta="right">{formatMoney(l.rateCents)}</Table.Td>
-              <Table.Td ta="right">{formatMoney(laborNetCents(l.hours, l.rateCents))}</Table.Td>
-              {canEdit && (
-                <Table.Td>
-                  <ActionIcon variant="subtle" color="red" onClick={() => remove.mutate(l.id)} aria-label={t('common.removeLine')}>
-                    <IconTrash size={16} />
-                  </ActionIcon>
-                </Table.Td>
-              )}
-            </Table.Tr>
-          ))}
-          {wo.laborLines.length === 0 && (
+      <Table.ScrollContainer minWidth={560}>
+        <Table>
+          <Table.Thead>
             <Table.Tr>
-              <Table.Td colSpan={6} c="dimmed">{t('workOrder.noLabour')}</Table.Td>
+              <Table.Th>{t('workOrder.work')}</Table.Th>
+              {!isOffer && <Table.Th>{t('fields.mechanic')}</Table.Th>}
+              <Table.Th ta="right">{t('workOrder.hours')}</Table.Th>
+              <Table.Th ta="right">{t('workOrder.rate')}</Table.Th>
+              <Table.Th ta="right">{t('common.net')}</Table.Th>
+              {canEdit && <Table.Th />}
             </Table.Tr>
-          )}
-        </Table.Tbody>
-      </Table>
+          </Table.Thead>
+          <Table.Tbody>
+            {wo.laborLines.map((l) => (
+              <Table.Tr key={l.id}>
+                <Table.Td>{l.description}</Table.Td>
+                {!isOffer && (
+                  <Table.Td>
+                    {canEdit ? (
+                      <Select
+                        size="xs"
+                        placeholder={t('mechanic.placeholder')}
+                        data={mechanics.map((m) => ({ value: m.id, label: m.fullName }))}
+                        value={l.mechanicId}
+                        onChange={(mechanicId) => assign.mutate({ lineId: l.id, mechanicId })}
+                        clearable
+                        w={170}
+                      />
+                    ) : (
+                      nameOf(l.mechanicId)
+                    )}
+                  </Table.Td>
+                )}
+                <Table.Td ta="right">{l.hours}</Table.Td>
+                <Table.Td ta="right">{formatMoney(l.rateCents)}</Table.Td>
+                <Table.Td ta="right">{formatMoney(laborNetCents(l.hours, l.rateCents))}</Table.Td>
+                {canEdit && (
+                  <Table.Td>
+                    <ActionIcon variant="subtle" color="red" onClick={() => remove.mutate(l.id)} aria-label={t('common.removeLine')}>
+                      <IconTrash size={16} />
+                    </ActionIcon>
+                  </Table.Td>
+                )}
+              </Table.Tr>
+            ))}
+            {wo.laborLines.length === 0 && (
+              <Table.Tr>
+                <Table.Td colSpan={6} c="dimmed">{t('workOrder.noLabour')}</Table.Td>
+              </Table.Tr>
+            )}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
       {canEdit && (
         <form
           onSubmit={(e) => {
@@ -455,64 +457,66 @@ function PartLines({ wo, canEdit, isOffer, onChanged }: { wo: WorkOrderDetail; c
   return (
     <Card withBorder>
       <Title order={5} mb="sm">{isOffer ? t('workOrder.offerParts') : t('workOrder.parts')}</Title>
-      <Table>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>{t('workOrder.part')}</Table.Th>
-            <Table.Th ta="right">{t('workOrder.qty')}</Table.Th>
-            <Table.Th ta="right">{t('workOrder.unitPrice')}</Table.Th>
-            <Table.Th ta="right">{t('common.net')}</Table.Th>
-            {showOrders && <Table.Th>{t('workOrder.order')}</Table.Th>}
-            {canEdit && <Table.Th />}
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {wo.partLines.map((l) => (
-            <Fragment key={l.id}>
-              <Table.Tr>
-                <Table.Td>
-                  {l.name} {l.sku && <Text span size="xs" c="dimmed">{l.sku}</Text>}
-                </Table.Td>
-                <Table.Td ta="right">{l.qty}</Table.Td>
-                <Table.Td ta="right">{formatMoney(l.unitPriceCents)}</Table.Td>
-                <Table.Td ta="right">{formatMoney(l.qty * l.unitPriceCents)}</Table.Td>
-                {showOrders && (
-                  <Table.Td>
-                    <Group gap="xs" wrap="nowrap">
-                      <OrderStatus line={l} />
-                      {canEdit && l.orderStatus === 'needed' && ordering !== l.id && (
-                        <Button size="xs" variant="default" onClick={() => setOrdering(l.id)}>
-                          {t('partOrder.order')}
-                        </Button>
-                      )}
-                      {canEdit && l.orderStatus === 'ordered' && <ReceivedButton workOrderId={wo.id} lineId={l.id} />}
-                    </Group>
-                  </Table.Td>
-                )}
-                {canEdit && (
-                  <Table.Td>
-                    <ActionIcon variant="subtle" color="red" onClick={() => remove.mutate(l.id)} aria-label={t('common.removeLine')}>
-                      <IconTrash size={16} />
-                    </ActionIcon>
-                  </Table.Td>
-                )}
-              </Table.Tr>
-              {ordering === l.id && (
-                <Table.Tr bg="var(--mantine-color-gray-0)">
-                  <Table.Td colSpan={columns}>
-                    <OrderForm workOrderId={wo.id} line={l} onDone={() => setOrdering(null)} />
-                  </Table.Td>
-                </Table.Tr>
-              )}
-            </Fragment>
-          ))}
-          {wo.partLines.length === 0 && (
+      <Table.ScrollContainer minWidth={600}>
+        <Table>
+          <Table.Thead>
             <Table.Tr>
-              <Table.Td colSpan={columns} c="dimmed">{t('workOrder.noParts')}</Table.Td>
+              <Table.Th>{t('workOrder.part')}</Table.Th>
+              <Table.Th ta="right">{t('workOrder.qty')}</Table.Th>
+              <Table.Th ta="right">{t('workOrder.unitPrice')}</Table.Th>
+              <Table.Th ta="right">{t('common.net')}</Table.Th>
+              {showOrders && <Table.Th>{t('workOrder.order')}</Table.Th>}
+              {canEdit && <Table.Th />}
             </Table.Tr>
-          )}
-        </Table.Tbody>
-      </Table>
+          </Table.Thead>
+          <Table.Tbody>
+            {wo.partLines.map((l) => (
+              <Fragment key={l.id}>
+                <Table.Tr>
+                  <Table.Td>
+                    {l.name} {l.sku && <Text span size="xs" c="dimmed">{l.sku}</Text>}
+                  </Table.Td>
+                  <Table.Td ta="right">{l.qty}</Table.Td>
+                  <Table.Td ta="right">{formatMoney(l.unitPriceCents)}</Table.Td>
+                  <Table.Td ta="right">{formatMoney(l.qty * l.unitPriceCents)}</Table.Td>
+                  {showOrders && (
+                    <Table.Td>
+                      <Group gap="xs" wrap="nowrap">
+                        <OrderStatus line={l} />
+                        {canEdit && l.orderStatus === 'needed' && ordering !== l.id && (
+                          <Button size="xs" variant="default" onClick={() => setOrdering(l.id)}>
+                            {t('partOrder.order')}
+                          </Button>
+                        )}
+                        {canEdit && l.orderStatus === 'ordered' && <ReceivedButton workOrderId={wo.id} lineId={l.id} />}
+                      </Group>
+                    </Table.Td>
+                  )}
+                  {canEdit && (
+                    <Table.Td>
+                      <ActionIcon variant="subtle" color="red" onClick={() => remove.mutate(l.id)} aria-label={t('common.removeLine')}>
+                        <IconTrash size={16} />
+                      </ActionIcon>
+                    </Table.Td>
+                  )}
+                </Table.Tr>
+                {ordering === l.id && (
+                  <Table.Tr bg="var(--mantine-color-gray-0)">
+                    <Table.Td colSpan={columns}>
+                      <OrderForm workOrderId={wo.id} line={l} onDone={() => setOrdering(null)} />
+                    </Table.Td>
+                  </Table.Tr>
+                )}
+              </Fragment>
+            ))}
+            {wo.partLines.length === 0 && (
+              <Table.Tr>
+                <Table.Td colSpan={columns} c="dimmed">{t('workOrder.noParts')}</Table.Td>
+              </Table.Tr>
+            )}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
       {canEdit && (
         <form
           onSubmit={(e) => {

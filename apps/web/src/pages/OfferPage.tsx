@@ -87,28 +87,30 @@ function OfferDocument({ wo }: { wo: WorkOrderDetail }) {
           {wo.diagnosis && <Text size="sm"><b>{t('workOrder.diagnosis')}:</b> {wo.diagnosis}</Text>}
         </Stack>
       )}
-      <Table mt="lg">
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>{t('invoice.description')}</Table.Th>
-            <Table.Th ta="right">{t('invoice.qty')}</Table.Th>
-            <Table.Th ta="right">{t('invoice.unitPrice')}</Table.Th>
-            <Table.Th ta="right">{t('common.net')}</Table.Th>
-            <Table.Th ta="right">{t('common.vat')}</Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {lines.map((l) => (
-            <Table.Tr key={l.key}>
-              <Table.Td>{l.description}</Table.Td>
-              <Table.Td ta="right">{l.qty}</Table.Td>
-              <Table.Td ta="right">{formatMoney(l.unit)}</Table.Td>
-              <Table.Td ta="right">{formatMoney(l.net)}</Table.Td>
-              <Table.Td ta="right">{formatMoney(lineVatCents(l.net, l.vatBp))} <Text span size="xs" c="dimmed">({l.vatBp / 100}%)</Text></Table.Td>
+      <Table.ScrollContainer minWidth={480} mt="lg">
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>{t('invoice.description')}</Table.Th>
+              <Table.Th ta="right">{t('invoice.qty')}</Table.Th>
+              <Table.Th ta="right">{t('invoice.unitPrice')}</Table.Th>
+              <Table.Th ta="right">{t('common.net')}</Table.Th>
+              <Table.Th ta="right">{t('common.vat')}</Table.Th>
             </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
+          </Table.Thead>
+          <Table.Tbody>
+            {lines.map((l) => (
+              <Table.Tr key={l.key}>
+                <Table.Td>{l.description}</Table.Td>
+                <Table.Td ta="right">{l.qty}</Table.Td>
+                <Table.Td ta="right">{formatMoney(l.unit)}</Table.Td>
+                <Table.Td ta="right">{formatMoney(l.net)}</Table.Td>
+                <Table.Td ta="right">{formatMoney(lineVatCents(l.net, l.vatBp))} <Text span size="xs" c="dimmed">({l.vatBp / 100}%)</Text></Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
       <Stack gap={4} mt="lg" align="end">
         <Text>{t('common.netAmount', { amount: formatMoney(netCents) })}</Text>
         <Text>{t('common.vatAmount', { amount: formatMoney(vatCents) })}</Text>

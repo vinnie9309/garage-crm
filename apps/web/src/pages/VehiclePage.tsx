@@ -63,32 +63,34 @@ export function VehiclePage() {
               <Card withBorder>
                 <Title order={5} mb="sm">{t('vehicle.history')}</Title>
                 <QueryState isLoading={history.isLoading} error={history.error}>
-                  <Table highlightOnHover>
-                    <Table.Thead>
-                      <Table.Tr>
-                        <Table.Th>#</Table.Th>
-                        <Table.Th>{t('vehicle.opened')}</Table.Th>
-                        <Table.Th>{t('vehicle.complaint')}</Table.Th>
-                        <Table.Th ta="right">{t('fields.mileage')}</Table.Th>
-                        <Table.Th>{t('fields.status')}</Table.Th>
-                      </Table.Tr>
-                    </Table.Thead>
-                    <Table.Tbody>
-                      {history.data?.map((wo) => (
-                        <Table.Tr key={wo.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/work-orders/${wo.id}`)}>
-                          <Table.Td>{wo.number}</Table.Td>
-                          <Table.Td>{formatDate(wo.openedAt)}</Table.Td>
-                          <Table.Td>
-                            <Text size="sm" lineClamp={1}>{wo.complaint}</Text>
-                          </Table.Td>
-                          <Table.Td ta="right">{formatKm(wo.mileageInKm)}</Table.Td>
-                          <Table.Td>
-                            <StatusBadge kind="workOrder" status={wo.status} />
-                          </Table.Td>
+                  <Table.ScrollContainer minWidth={480}>
+                    <Table highlightOnHover>
+                      <Table.Thead>
+                        <Table.Tr>
+                          <Table.Th>#</Table.Th>
+                          <Table.Th>{t('vehicle.opened')}</Table.Th>
+                          <Table.Th>{t('vehicle.complaint')}</Table.Th>
+                          <Table.Th ta="right">{t('fields.mileage')}</Table.Th>
+                          <Table.Th>{t('fields.status')}</Table.Th>
                         </Table.Tr>
-                      ))}
-                    </Table.Tbody>
-                  </Table>
+                      </Table.Thead>
+                      <Table.Tbody>
+                        {history.data?.map((wo) => (
+                          <Table.Tr key={wo.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/work-orders/${wo.id}`)}>
+                            <Table.Td>{wo.number}</Table.Td>
+                            <Table.Td>{formatDate(wo.openedAt)}</Table.Td>
+                            <Table.Td>
+                              <Text size="sm" lineClamp={1}>{wo.complaint}</Text>
+                            </Table.Td>
+                            <Table.Td ta="right">{formatKm(wo.mileageInKm)}</Table.Td>
+                            <Table.Td>
+                              <StatusBadge kind="workOrder" status={wo.status} />
+                            </Table.Td>
+                          </Table.Tr>
+                        ))}
+                      </Table.Tbody>
+                    </Table>
+                  </Table.ScrollContainer>
                   {history.data?.length === 0 && <Text c="dimmed">{t('vehicle.noHistory')}</Text>}
                 </QueryState>
               </Card>
