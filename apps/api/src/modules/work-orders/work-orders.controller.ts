@@ -11,8 +11,8 @@ import {
   CreateWorkOrderSchema,
   type ListWorkOrdersInput,
   ListWorkOrdersQuery,
-  type TransitionInput,
-  TransitionSchema,
+  type ActionInput,
+  ActionSchema,
   type UpdateLaborLineInput,
   UpdateLaborLineSchema,
   type UpdatePartLineInput,
@@ -59,14 +59,14 @@ export class WorkOrdersController {
     return this.workOrders.update(id, body, user);
   }
 
-  @Post(':id/transition')
+  @Post(':id/actions')
   @HttpCode(200)
-  transition(
+  act(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body(new ZodValidationPipe(TransitionSchema)) body: TransitionInput,
+    @Body(new ZodValidationPipe(ActionSchema)) body: ActionInput,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.workOrders.transition(id, body, user);
+    return this.workOrders.act(id, body, user);
   }
 
   @Post(':id/labor-lines')

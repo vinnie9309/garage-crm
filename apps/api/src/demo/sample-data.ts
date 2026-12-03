@@ -266,8 +266,9 @@ export function generateShop(rows: Rows, spec: ShopSpec, rnd: Random, now: numbe
     const woId = uuid();
     const recent = now - openedAt < 14 * DAY;
     const status: WorkOrderStatus = recent
-      ? rnd.weighted([['draft', 2], ['approved', 2], ['in_progress', 3], ['waiting', 1], ['done', 2], ['invoiced', 3]])
+      ? rnd.weighted([['draft', 2], ['in_progress', 6], ['done', 2], ['invoiced', 3]])
       : rnd.weighted([['invoiced', 92], ['cancelled', 5], ['done', 3]]);
+    const waiting = status === 'in_progress' && chance(0.2);
     const finished = status === 'done' || status === 'invoiced';
     const completedAt = finished ? openedAt + int(HOUR, Math.max(HOUR, Math.min(3 * DAY, now - openedAt))) : null;
     const vehicle = pick(vehicles);
@@ -282,7 +283,8 @@ export function generateShop(rows: Rows, spec: ShopSpec, rnd: Random, now: numbe
       advisor_id: pick(advisorIds),
       opened_at: new Date(openedAt),
       completed_at: completedAt ? new Date(Math.min(now, completedAt)) : null,
-      waiting_reason: status === 'waiting' ? pick(WAITING_REASONS) : null,
+      waiting,
+      waiting_reason: waiting ? pick(WAITING_REASONS) : null,
     });
 
     let subtotal = 0;
@@ -310,9 +312,9 @@ export function generateShop(rows: Rows, spec: ShopSpec, rnd: Random, now: numbe
       partQty.set(part.id, line);
     }
     // Cars in repair are partly still waiting for their parts; a paused one always is.
-    const inRepair = status === 'approved' || status === 'in_progress' || status === 'waiting';
+    const inRepair = status === 'in_progress';
     for (const [partId, { qty, priceCents }] of partQty) {
-      const orderStatus = !inRepair ? 'received' : status === 'waiting' ? 'ordered' : rnd.weighted([['received', 3], ['ordered', 2], ['needed', 1]] as const);
+      const orderStatus = !inRepair ? 'received' : waiting ? 'ordered' : rnd.weighted([['received', 3], ['ordered', 2], ['needed', 1]] as const);
       const ordered = orderStatus === 'ordered';
       rows.part_lines.push({
         id: uuid(), shop_id: shopId, work_order_id: woId, part_id: partId,

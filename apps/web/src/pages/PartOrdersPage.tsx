@@ -148,7 +148,7 @@ function ShopOrderActions({ order }: { order: PartOrder }) {
   );
 }
 
-const IN_REPAIR: WorkOrderStatus[] = ['approved', 'in_progress', 'waiting'];
+const IN_REPAIR: WorkOrderStatus[] = ['in_progress'];
 
 /**
  * Records a part that has been ordered: for a car in repair (it goes onto that

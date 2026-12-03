@@ -1,35 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkOrderStatus } from '../../db/types';
-import { canTransition, isEditable, roleMaySet } from './work-order-status';
+import { allowedActions, isEditable, refusal } from './work-order-status';
 
-const ALL: WorkOrderStatus[] = ['draft', 'approved', 'in_progress', 'waiting', 'done', 'invoiced', 'cancelled'];
+const ALL: WorkOrderStatus[] = ['draft', 'in_progress', 'done', 'invoiced', 'cancelled'];
+const at = (status: WorkOrderStatus, waiting = false) => ({ status, waiting });
 
-describe('work order status machine', () => {
-  it('allows exactly the documented transitions', () => {
-    const allowed = ALL.flatMap((from) => ALL.filter((to) => canTransition(from, to)).map((to) => `${from}→${to}`));
-    expect(allowed.sort()).toEqual(
-      [
-        'draft→approved',
-        'draft→cancelled',
-        'approved→draft',
-        'approved→in_progress',
-        'in_progress→approved',
-        'approved→cancelled',
-        'in_progress→waiting',
-        'waiting→in_progress',
-        'in_progress→done',
-        'done→in_progress',
-        'done→invoiced',
-      ].sort(),
-    );
+describe('work order actions', () => {
+  it('offers the front desk every documented action', () => {
+    expect(allowedActions(at('draft'), 'advisor')).toEqual(['approve', 'cancel']);
+    expect(allowedActions(at('in_progress'), 'owner')).toEqual(['pause', 'finish', 'backToOffer', 'cancel']);
+    expect(allowedActions(at('in_progress', true), 'owner')).toEqual(['resume']);
+    expect(allowedActions(at('done'), 'advisor')).toEqual(['reopen']);
+    expect(allowedActions(at('invoiced'), 'owner')).toEqual([]);
+    expect(allowedActions(at('cancelled'), 'owner')).toEqual([]);
   });
 
-  it('lets mechanics only start, pause and finish work', () => {
-    expect(ALL.filter((to) => roleMaySet('mechanic', to))).toEqual(['in_progress', 'waiting', 'done']);
-    expect(ALL.every((to) => roleMaySet('advisor', to) && roleMaySet('owner', to))).toBe(true);
+  it('lets mechanics only pause, resume and finish work', () => {
+    expect(allowedActions(at('draft'), 'mechanic')).toEqual([]);
+    expect(allowedActions(at('in_progress'), 'mechanic')).toEqual(['pause', 'finish']);
+    expect(allowedActions(at('in_progress', true), 'mechanic')).toEqual(['resume']);
+    expect(allowedActions(at('done'), 'mechanic')).toEqual([]);
+  });
+
+  it('tells a wrong state from a wrong role', () => {
+    expect(refusal(at('done'), 'owner', 'approve')).toBe('state');
+    expect(refusal(at('done'), 'mechanic', 'reopen')).toBe('role');
+    expect(refusal(at('in_progress', true), 'mechanic', 'finish')).toBe('state');
+    expect(refusal(at('in_progress'), 'mechanic', 'finish')).toBeNull();
   });
 
   it('freezes orders once the work is done or cancelled', () => {
-    expect(ALL.filter(isEditable)).toEqual(['draft', 'approved', 'in_progress', 'waiting']);
+    expect(ALL.filter(isEditable)).toEqual(['draft', 'in_progress']);
   });
 });

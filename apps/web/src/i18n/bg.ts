@@ -52,7 +52,6 @@ export const bg = {
   status: {
     workOrder: {
       draft: 'Очаква одобрение',
-      approved: 'Одобрена',
       in_progress: 'В процес на работа',
       waiting: 'Изчаква',
       done: 'Завършена',
@@ -162,10 +161,8 @@ export const bg = {
   workOrder: {
     title: 'Работна карта №{{number}}',
     approve: 'Одобрено от клиент',
-    start: 'Започни ремонта',
-    markDone: 'Приключи ремонта',
+    finish: 'Приключи ремонта',
     backToOffer: 'Обратно към оферта',
-    undoStart: 'Отмени започването',
     reopen: 'Върни в ремонт',
     confirmCancel: 'Да се откаже ли работната карта? Отказана карта не може да се върне.',
     confirmRemoveLine: 'Да се премахне ли „{{name}}“ от работната карта?',
@@ -219,6 +216,10 @@ export const bg = {
   part: {
     title: 'Части',
     new: 'Нова част',
+    edit: 'Редакция на част',
+    keepsStock: 'Водим склад',
+    saved: 'Частта е запазена',
+    createdNoStock: 'Частта е добавена в ценоразписа',
     search: 'Търсене по каталожен номер или име',
     lowStock: 'Само с ниска наличност',
     sku: 'Каталожен №',
@@ -393,13 +394,11 @@ export const bg = {
     VERSION_CONFLICT: 'Някой друг промени тази работна карта. Показваме последната версия.',
     WORK_ORDER_CLOSED: 'Работната карта е приключена и не може да се променя',
     INVALID_TRANSITION: 'Това действие не е позволено в текущия статус',
-    INSUFFICIENT_STOCK: 'Недостатъчна наличност в склада',
     NOTHING_TO_INVOICE: 'Работната карта няма редове за труд или части',
     INVOICE_CLOSED: 'Фактурата е затворена (платена или анулирана)',
     HAS_PAYMENTS: 'Фактура с плащания не може да бъде анулирана',
     OVERPAYMENT: 'Сумата надвишава остатъка за плащане',
     INTERNAL_ERROR: 'Нещо се обърка на сървъра',
-    stockLine: '{{sku}}: нужни {{needed}}, налични {{available}}',
     unique: {
       users_email_key: 'Този имейл вече е регистриран',
       vehicles_shop_id_plate_key: 'Вече има автомобил с този рег. номер',

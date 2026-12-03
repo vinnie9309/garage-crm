@@ -54,7 +54,6 @@ export const en: typeof bg = {
   status: {
     workOrder: {
       draft: 'Draft',
-      approved: 'Approved',
       in_progress: 'In progress',
       waiting: 'Waiting',
       done: 'Done',
@@ -164,10 +163,8 @@ export const en: typeof bg = {
   workOrder: {
     title: 'Work order #{{number}}',
     approve: 'Approved by customer',
-    start: 'Start work',
-    markDone: 'Mark done',
+    finish: 'Mark done',
     backToOffer: 'Back to offer',
-    undoStart: 'Undo start',
     reopen: 'Back to repair',
     confirmCancel: 'Cancel this work order? A cancelled order can’t be reopened.',
     confirmRemoveLine: 'Remove “{{name}}” from the work order?',
@@ -221,6 +218,10 @@ export const en: typeof bg = {
   part: {
     title: 'Parts',
     new: 'New part',
+    edit: 'Edit part',
+    keepsStock: 'Keep stock',
+    saved: 'Part saved',
+    createdNoStock: 'Part added to the price list',
     search: 'Search by SKU or name',
     lowStock: 'Only low stock',
     sku: 'SKU',
@@ -395,13 +396,11 @@ export const en: typeof bg = {
     VERSION_CONFLICT: 'Someone else changed this work order. Showing the latest version.',
     WORK_ORDER_CLOSED: 'This work order can no longer be changed',
     INVALID_TRANSITION: "That action isn't allowed in the current status",
-    INSUFFICIENT_STOCK: 'Not enough stock',
     NOTHING_TO_INVOICE: 'This work order has no labour or part lines',
     INVOICE_CLOSED: 'This invoice is closed (paid or void)',
     HAS_PAYMENTS: 'An invoice with payments cannot be voided',
     OVERPAYMENT: 'The amount is more than what is owed',
     INTERNAL_ERROR: 'Something went wrong on the server',
-    stockLine: '{{sku}}: need {{needed}}, have {{available}}',
     unique: {
       users_email_key: 'Email is already registered',
       vehicles_shop_id_plate_key: 'A vehicle with this plate already exists',

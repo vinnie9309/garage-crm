@@ -3,36 +3,63 @@ import type { UserRole, WorkOrderStatus } from '../../db/types';
 /**
  * The work order lifecycle:
  *
- *   draft ⇄ approved ⇄ in_progress ⇄ done → invoiced
- *     ↘        ↘          ↓↑
- *     cancelled  cancelled  waiting
+ *   draft ⇄ in_progress ⇄ done → invoiced
+ *     ↘         ↘
+ *     cancelled  cancelled
  *
- * `waiting` pauses the repair (for a part, or the customer's answer).
- * Each step can be taken back by one, to fix a mistake: an approval is withdrawn,
- * a start undone, a done order reopened (its parts go back into stock).
+ * Approving the offer starts the repair. A repair can be paused while it waits
+ * for something (the `waiting` flag); it stays in progress. Each step can be taken
+ * back by one, to fix a mistake: an approval is withdrawn, a done order reopened
+ * (its parts go back into stock).
  *
  * `invoiced` is only reached by issuing an invoice, and voiding that invoice
- * puts the order back to `done`; neither goes through the transition endpoint.
+ * puts the order back to `done`; neither is an action here.
+ *
+ * This is the only place these rules live: each work order is sent with the
+ * actions its reader may take, and the web app shows exactly those buttons.
  */
-const NEXT: Record<WorkOrderStatus, readonly WorkOrderStatus[]> = {
-  draft: ['approved', 'cancelled'],
-  approved: ['draft', 'in_progress', 'cancelled'],
-  in_progress: ['approved', 'waiting', 'done'],
-  waiting: ['in_progress'],
-  done: ['in_progress', 'invoiced'],
-  invoiced: [],
-  cancelled: [],
+export const ACTIONS = ['approve', 'pause', 'resume', 'finish', 'backToOffer', 'reopen', 'cancel'] as const;
+export type WorkOrderAction = (typeof ACTIONS)[number];
+
+/** Mechanics may pause, resume and finish the jobs they work on; everything else is for the front desk. */
+const MECHANIC_ACTIONS: readonly WorkOrderAction[] = ['pause', 'resume', 'finish'];
+
+/** What can be done with an order in this state, by anyone. */
+function actionsIn({ status, waiting }: { status: WorkOrderStatus; waiting: boolean }): WorkOrderAction[] {
+  switch (status) {
+    case 'draft':
+      return ['approve', 'cancel'];
+    case 'in_progress':
+      return waiting ? ['resume'] : ['pause', 'finish', 'backToOffer', 'cancel'];
+    case 'done':
+      return ['reopen'];
+    default:
+      return [];
+  }
+}
+
+/** What this role may do with the order now. */
+export function allowedActions(order: { status: WorkOrderStatus; waiting: boolean }, role: UserRole) {
+  return actionsIn(order).filter((a) => role !== 'mechanic' || MECHANIC_ACTIONS.includes(a));
+}
+
+/** Why an action can't be taken: not possible in this state (409), or not for this role (403). Null if it can. */
+export function refusal(order: { status: WorkOrderStatus; waiting: boolean }, role: UserRole, action: WorkOrderAction) {
+  if (!actionsIn(order).includes(action)) return 'state' as const;
+  if (!allowedActions(order, role).includes(action)) return 'role' as const;
+  return null;
+}
+
+/** The status an action leads to. Pausing and resuming keep the order in progress. */
+export const STATUS_AFTER: Record<WorkOrderAction, WorkOrderStatus> = {
+  approve: 'in_progress',
+  pause: 'in_progress',
+  resume: 'in_progress',
+  finish: 'done',
+  backToOffer: 'draft',
+  reopen: 'in_progress',
+  cancel: 'cancelled',
 };
 
-/** Statuses a client can request through the transition endpoint. */
-export const REQUESTABLE = ['draft', 'approved', 'in_progress', 'waiting', 'done', 'cancelled'] as const;
-
-/** Mechanics may start, pause and finish the jobs they work on; everything else is for the front desk. */
-const MECHANIC_MAY_SET: readonly WorkOrderStatus[] = ['in_progress', 'waiting', 'done'];
-
 /** Header fields and lines can change until the work is done. */
-const EDITABLE: readonly WorkOrderStatus[] = ['draft', 'approved', 'in_progress', 'waiting'];
-
-export const canTransition = (from: WorkOrderStatus, to: WorkOrderStatus) => NEXT[from].includes(to);
-export const roleMaySet = (role: UserRole, to: WorkOrderStatus) => role !== 'mechanic' || MECHANIC_MAY_SET.includes(to);
-export const isEditable = (status: WorkOrderStatus) => EDITABLE.includes(status);
+export const isEditable = (status: WorkOrderStatus) => status === 'draft' || status === 'in_progress';

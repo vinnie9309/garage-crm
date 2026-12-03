@@ -23,9 +23,6 @@ export function errorMessage(error: unknown): string {
   if (error.code === 'VALIDATION_FAILED' && Array.isArray(details)) {
     message += ':\n' + (details as { path: string; message: string }[]).map((d) => `${d.path || '—'}: ${d.message}`).join('\n');
   }
-  if (error.code === 'INSUFFICIENT_STOCK' && Array.isArray(details)) {
-    message += ':\n' + (details as { sku: string; needed: number; available: number }[]).map((d) => t('errors.stockLine', d)).join('\n');
-  }
   return message;
 }
 

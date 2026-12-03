@@ -7,18 +7,18 @@ import type { DB, WorkOrders } from '../../db/types';
 import type { AuthUser } from '../auth/auth-user';
 import { laborNetCents, partNetCents, totals, vatCents } from '../invoices/invoice-math';
 import { StockService } from '../parts/stock.service';
-import { canTransition, isEditable, roleMaySet } from './work-order-status';
+import { allowedActions, isEditable, refusal, STATUS_AFTER } from './work-order-status';
 import {
+  type ActionInput,
   type CreateWorkOrderInput,
   type ListWorkOrdersInput,
   MECHANIC_FIELDS,
-  type TransitionInput,
   type UpdateWorkOrderInput,
 } from './work-orders.schemas';
 
 const COLUMNS = [
   'id', 'number', 'status', 'vehicle_id', 'complaint', 'diagnosis', 'mileage_in_km', 'advisor_id',
-  'opened_at', 'completed_at', 'approved_total_cents', 'waiting_reason', 'version', 'created_at', 'updated_at',
+  'opened_at', 'completed_at', 'approved_total_cents', 'waiting', 'waiting_reason', 'version', 'created_at', 'updated_at',
 ] as const;
 type WorkOrderRow = Pick<Selectable<WorkOrders>, (typeof COLUMNS)[number]>;
 
@@ -51,7 +51,7 @@ export class WorkOrdersService {
       query = query.where('wo.number', '<', number);
     }
     return toPage(await query.execute(), limit, (r) => [r.number], (r) => ({
-      ...toDto(r),
+      ...toDto(r, user),
       vehicle: { id: r.vehicle_id, plate: r.plate, make: r.make, model: r.model },
     }));
   }
@@ -82,7 +82,7 @@ export class WorkOrdersService {
       partLinesQuery(trx).where('pl.work_order_id', '=', id).orderBy('pl.created_at').orderBy('pl.id').execute(),
     ]);
     return {
-      ...toDto(row),
+      ...toDto(row, user),
       vehicle: { id: vehicle.id, plate: vehicle.plate, make: vehicle.make, model: vehicle.model, customerId: vehicle.customer_id },
       // For the printed offer.
       customer: { name: vehicle.customer_name, phone: vehicle.customer_phone },
@@ -115,7 +115,7 @@ export class WorkOrdersService {
       })
       .returning(COLUMNS)
       .executeTakeFirstOrThrow();
-    return toDto(row);
+    return toDto(row, user);
   }
 
   async update(id: string, input: UpdateWorkOrderInput, user: AuthUser) {
@@ -137,46 +137,44 @@ export class WorkOrdersService {
       .where('id', '=', id)
       .returning(COLUMNS)
       .executeTakeFirstOrThrow();
-    return toDto(row);
+    return toDto(row, user);
   }
 
   /**
-   * Moves the order along its lifecycle, forward or one step back. Completing it takes its
-   * parts out of stock; reopening a done order (front desk only) puts them back, to be taken
-   * again when it's done. Going back to an offer forgets the approved total.
+   * Takes one of the actions the order's reader may take (see work-order-status.ts).
+   * Finishing takes the parts out of stock and reopening puts them back, to be taken
+   * again when it's done. Approving remembers the total; going back to an offer forgets it.
    */
-  async transition(id: string, { to, version, reason }: TransitionInput, user: AuthUser) {
+  async act(id: string, { action, version, reason }: ActionInput, user: AuthUser) {
     const current = await this.lock(id, user, version);
-    if (!canTransition(current.status, to)) {
-      throw new ConflictException({
-        code: 'INVALID_TRANSITION',
-        message: `A work order that is ${current.status} cannot become ${to}`,
-      });
+    const refused = refusal(current, user.role, action);
+    if (refused === 'state') {
+      const state = current.waiting ? 'waiting' : current.status;
+      throw new ConflictException({ code: 'INVALID_TRANSITION', message: `Cannot ${action} a work order that is ${state}` });
     }
-    if (!roleMaySet(user.role, to)) throw new ForbiddenException(`Mechanics cannot set a work order to ${to}`);
-    const reopening = current.status === 'done';
-    if (reopening && user.role === 'mechanic') throw new ForbiddenException('Mechanics cannot reopen a finished work order');
+    if (refused === 'role') throw new ForbiddenException(`Mechanics cannot ${action} a work order`);
 
-    if (to === 'done') await this.stock.consumeForWorkOrder(id);
-    if (reopening) await this.stock.returnForWorkOrder(id);
+    if (action === 'finish') await this.stock.consumeForWorkOrder(id);
+    if (action === 'reopen') await this.stock.returnForWorkOrder(id);
     // Remember what the customer agreed to, so later changes to the total stand out.
-    const approvedTotal = to === 'approved' ? await this.totalCents(id) : undefined;
+    const approvedTotal = action === 'approve' ? await this.totalCents(id) : undefined;
 
     const row = await this.tenantDb.trx
       .updateTable('work_orders')
       .set((eb) => ({
-        status: to,
+        status: STATUS_AFTER[action],
         version: eb('version', '+', 1),
-        waiting_reason: to === 'waiting' ? reason || null : null,
-        ...(to === 'done' && { completed_at: sql<Date>`now()` }),
-        ...(reopening && { completed_at: null }),
+        waiting: action === 'pause',
+        waiting_reason: action === 'pause' ? reason || null : null,
+        ...(action === 'finish' && { completed_at: sql<Date>`now()` }),
+        ...(action === 'reopen' && { completed_at: null }),
         ...(approvedTotal !== undefined && { approved_total_cents: approvedTotal }),
-        ...(to === 'draft' && { approved_total_cents: null }),
+        ...(action === 'backToOffer' && { approved_total_cents: null }),
       }))
       .where('id', '=', id)
       .returning(COLUMNS)
       .executeTakeFirstOrThrow();
-    return toDto(row);
+    return toDto(row, user);
   }
 
   /**
@@ -186,7 +184,7 @@ export class WorkOrdersService {
    * changed the order since the caller read it.
    */
   async lock(id: string, user: AuthUser, version?: number) {
-    let query = this.tenantDb.trx.selectFrom('work_orders').select(['id', 'status', 'version']).where('id', '=', id).forUpdate();
+    let query = this.tenantDb.trx.selectFrom('work_orders').select(['id', 'status', 'waiting', 'version']).where('id', '=', id).forUpdate();
     if (user.role === 'mechanic') query = query.where('id', 'in', this.assignedTo(user.userId));
     const row = await query.executeTakeFirst();
     if (!row) throw new NotFoundException();
@@ -242,7 +240,8 @@ export function toLaborLineDto(l: {
   };
 }
 
-function toDto(row: WorkOrderRow) {
+/** The order as its reader sees it, with the actions they may take and whether its lines can still change. */
+function toDto(row: WorkOrderRow, user: AuthUser) {
   return {
     id: row.id,
     number: row.number,
@@ -255,7 +254,10 @@ function toDto(row: WorkOrderRow) {
     openedAt: row.opened_at,
     completedAt: row.completed_at,
     approvedTotalCents: row.approved_total_cents,
+    waiting: row.waiting,
     waitingReason: row.waiting_reason,
+    actions: allowedActions(row, user.role),
+    editable: isEditable(row.status),
     version: row.version,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

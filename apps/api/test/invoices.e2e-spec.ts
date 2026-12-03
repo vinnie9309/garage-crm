@@ -34,8 +34,8 @@ describe('invoices and payments', () => {
     await o.post(`/work-orders/${id}/labor-lines`, { description: 'Replace plugs', hours: 1.5, rateCents: 6000 }).expect(201);
     await o.post(`/work-orders/${id}/part-lines`, { partId: part.body.id, qty: 2 }).expect(201);
     let version = 1;
-    for (const to of ['approved', 'in_progress', 'done']) {
-      version = (await o.post(`/work-orders/${id}/transition`, { to, version }).expect(200)).body.version;
+    for (const action of ['approve', 'finish']) {
+      version = (await o.post(`/work-orders/${id}/actions`, { action, version }).expect(200)).body.version;
     }
     return id;
   }
@@ -75,8 +75,8 @@ describe('invoices and payments', () => {
     expect(notDone.body.code).toBe('INVALID_TRANSITION');
 
     let version = 1;
-    for (const to of ['approved', 'in_progress', 'done']) {
-      version = (await o.post(`/work-orders/${order.body.id}/transition`, { to, version }).expect(200)).body.version;
+    for (const action of ['approve', 'finish']) {
+      version = (await o.post(`/work-orders/${order.body.id}/actions`, { action, version }).expect(200)).body.version;
     }
     const empty = await o.post(`/work-orders/${order.body.id}/invoice`).expect(409);
     expect(empty.body.code).toBe('NOTHING_TO_INVOICE');

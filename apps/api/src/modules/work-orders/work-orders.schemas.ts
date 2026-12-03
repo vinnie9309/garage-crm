@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PageQuery } from '../../common/pagination';
-import { REQUESTABLE } from './work-order-status';
+import { ACTIONS } from './work-order-status';
 
 /** Bulgarian standard VAT rate, in basis points (20%). */
 const DEFAULT_VAT_BP = 2000;
@@ -29,16 +29,16 @@ export type UpdateWorkOrderInput = z.output<typeof UpdateWorkOrderSchema>;
 /** Fields a mechanic may change on a job they work on. */
 export const MECHANIC_FIELDS: readonly string[] = ['version', 'diagnosis', 'mileageInKm'];
 
-export const TransitionSchema = z.object({
-  to: z.enum(REQUESTABLE),
+export const ActionSchema = z.object({
+  action: z.enum(ACTIONS),
   version: z.number().int().min(1),
   /** What a paused repair is waiting for, e.g. "a part"; only kept while it waits. */
   reason: z.string().trim().max(200).optional(),
 });
-export type TransitionInput = z.output<typeof TransitionSchema>;
+export type ActionInput = z.output<typeof ActionSchema>;
 
 export const ListWorkOrdersQuery = PageQuery.extend({
-  status: z.enum(['draft', 'approved', 'in_progress', 'waiting', 'done', 'invoiced', 'cancelled']).optional(),
+  status: z.enum(['draft', 'in_progress', 'done', 'invoiced', 'cancelled']).optional(),
   /** Orders with a labour line for this mechanic. */
   mechanicId: z.uuid().optional(),
   vehicleId: z.uuid().optional(),

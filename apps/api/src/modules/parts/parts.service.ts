@@ -38,6 +38,39 @@ export class PartsService {
     return toPage(await query.execute(), limit, (r) => [r.sort_key, r.id], toDto);
   }
 
+  /**
+   * Parts matching what is being typed on a work order: from the catalogue, then
+   * parts typed in on earlier jobs (with the price they had last time). At most 10.
+   */
+  async suggestions(q: string) {
+    const trx = this.tenantDb.trx;
+    const pattern = containsPattern(q);
+    const [catalogue, typed] = await Promise.all([
+      trx
+        .selectFrom('parts')
+        .select(['name', 'sku', 'price_cents'])
+        .where((eb) => eb.or([eb('sku', 'ilike', pattern), eb('name', 'ilike', pattern)]))
+        .orderBy('name')
+        .limit(10)
+        .execute(),
+      sql<{ name: string; sku: string | null; price_cents: number }>`
+        SELECT DISTINCT ON (lower(name), lower(coalesce(sku, ''))) name, sku, unit_price_cents AS price_cents
+        FROM part_lines
+        WHERE part_id IS NULL AND (name ILIKE ${pattern} OR sku ILIKE ${pattern})
+        ORDER BY lower(name), lower(coalesce(sku, '')), created_at DESC
+        LIMIT 10
+      `.execute(trx),
+    ]);
+    const seen = new Set<string>();
+    return [...catalogue, ...typed.rows]
+      .filter((p) => {
+        const key = `${p.name.toLowerCase()}|${(p.sku ?? '').toLowerCase()}`;
+        return !seen.has(key) && seen.add(key);
+      })
+      .slice(0, 10)
+      .map((p) => ({ name: p.name, sku: p.sku, priceCents: p.price_cents }));
+  }
+
   async get(id: string) {
     const row = await this.tenantDb.trx.selectFrom('parts').select(COLUMNS).where('id', '=', id).executeTakeFirst();
     if (!row) throw new NotFoundException();

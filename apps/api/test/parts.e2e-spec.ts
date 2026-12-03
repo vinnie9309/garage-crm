@@ -42,11 +42,11 @@ describe('parts and stock', () => {
     ]);
   });
 
-  it('refuses to adjust stock below zero', async () => {
+  it('lets a count go below zero, but not adjust by nothing', async () => {
     const part = await newPart(shop, 'FILTER-01');
     await api(app).post(`/api/v1/parts/${part.id}/receive`).set(bearer(shop.accessToken)).send({ qty: 2 }).expect(201);
-    const res = await api(app).post(`/api/v1/parts/${part.id}/adjust`).set(bearer(shop.accessToken)).send({ qtyDelta: -3 }).expect(409);
-    expect(res.body.code).toBe('INSUFFICIENT_STOCK');
+    const res = await api(app).post(`/api/v1/parts/${part.id}/adjust`).set(bearer(shop.accessToken)).send({ qtyDelta: -3 }).expect(201);
+    expect(res.body.qtyOnHand).toBe(-1);
     await api(app).post(`/api/v1/parts/${part.id}/adjust`).set(bearer(shop.accessToken)).send({ qtyDelta: 0 }).expect(400);
   });
 

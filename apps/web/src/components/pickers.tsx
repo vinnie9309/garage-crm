@@ -1,10 +1,10 @@
-import { Select, type SelectProps } from '@mantine/core';
+import { Autocomplete, type AutocompleteProps, Select, type SelectProps, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, query } from '../api/client';
-import type { Customer, Page, Part, User, Vehicle } from '../api/types';
+import type { Customer, Page, Part, PartSuggestion, User, Vehicle } from '../api/types';
 import { carLabel, formatMoney } from '../lib/format';
 import { useCan } from '../stores/auth';
 
@@ -126,6 +126,49 @@ export function MechanicPicker({ value, onChange, ...props }: PickerProps) {
       data={mechanics.map((m) => ({ value: m.id, label: m.fullName }))}
       value={value}
       onChange={onChange}
+      {...props}
+    />
+  );
+}
+
+const suggestionKey = (s: PartSuggestion) => (s.sku ? `${s.name} (${s.sku})` : s.name);
+
+/**
+ * A part's name, suggesting parts from the price list and parts typed in before.
+ * Picking one hands it to `onPick`, to fill in its number and price.
+ */
+export function PartNameInput({ value, onChange, onPick, ...props }: Omit<AutocompleteProps, 'data' | 'value' | 'onChange'> & {
+  value: string;
+  onChange: (name: string) => void;
+  onPick: (part: PartSuggestion) => void;
+}) {
+  const [q] = useDebouncedValue(value.trim(), 250);
+  const { data } = useQuery({
+    queryKey: ['/parts/suggestions', q],
+    queryFn: () => api.get<PartSuggestion[]>(`/parts/suggestions${query({ q })}`),
+    enabled: q.length >= 2,
+    placeholderData: (previous) => previous,
+  });
+  const byKey = new Map((q.length >= 2 ? (data ?? []) : []).map((s) => [suggestionKey(s), s]));
+  return (
+    <Autocomplete
+      data={[...byKey.keys()]}
+      filter={({ options }) => options} // the API already filtered
+      value={value}
+      onChange={(v) => {
+        const picked = byKey.get(v);
+        if (picked) onPick(picked);
+        onChange(picked ? picked.name : v);
+      }}
+      renderOption={({ option }) => {
+        const s = byKey.get(option.value);
+        return (
+          <div>
+            <Text size="sm">{s?.name ?? option.value}</Text>
+            {s && <Text size="xs" c="dimmed">{[s.sku, formatMoney(s.priceCents)].filter(Boolean).join(' · ')}</Text>}
+          </div>
+        );
+      }}
       {...props}
     />
   );

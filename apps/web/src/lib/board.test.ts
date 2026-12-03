@@ -19,15 +19,15 @@ describe('matchesSearch', () => {
 });
 
 describe('boardRows', () => {
-  const pages = { draft: page([job(3), job(9)]), approved: page([job(5)]) };
+  const pages = { draft: page([job(3), job(9)]), in_progress: page([job(5)]) };
   it('joins the statuses, newest first', () => {
-    expect(boardRows(pages, ['draft', 'approved'], '').map((w) => w.number)).toEqual([9, 5, 3]);
+    expect(boardRows(pages, ['draft', 'in_progress'], '').map((w) => w.number)).toEqual([9, 5, 3]);
   });
   it('filters by the trimmed, lower-case search', () => {
-    expect(boardRows(pages, ['draft', 'approved'], '  9 ').map((w) => w.number)).toEqual([9]);
+    expect(boardRows(pages, ['draft', 'in_progress'], '  9 ').map((w) => w.number)).toEqual([9]);
   });
   it('skips statuses that have not loaded', () => {
-    expect(boardRows(pages, ['waiting'], '')).toEqual([]);
+    expect(boardRows(pages, ['done'], '')).toEqual([]);
   });
 });
 

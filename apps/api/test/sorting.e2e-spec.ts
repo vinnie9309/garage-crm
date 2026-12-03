@@ -50,8 +50,8 @@ describe('sorted lists', () => {
       const order = (await post('/work-orders', { vehicleId, complaint: 'Service' })).body;
       await post(`/work-orders/${order.id}/labor-lines`, { description: 'Work', hours, rateCents: 10000 });
       let version = order.version as number;
-      for (const to of ['approved', 'in_progress', 'done']) {
-        const res = await api(app).post(`/api/v1/work-orders/${order.id}/transition`).set(bearer(shop.accessToken)).send({ to, version }).expect(200);
+      for (const action of ['approve', 'finish']) {
+        const res = await api(app).post(`/api/v1/work-orders/${order.id}/actions`).set(bearer(shop.accessToken)).send({ action, version }).expect(200);
         version = res.body.version;
       }
       return (await post(`/work-orders/${order.id}/invoice`, {})).body.id as string;
