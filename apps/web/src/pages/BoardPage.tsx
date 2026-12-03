@@ -13,7 +13,6 @@ import { useCan } from '../stores/auth';
 
 /** The open stages of a job, in order. Invoiced and cancelled jobs leave this page. */
 const OPEN: WorkOrderStatus[] = ['draft', 'approved', 'in_progress', 'waiting', 'done'];
-const NOWRAP = { whiteSpace: 'nowrap' } as const;
 
 /**
  * Current jobs: every open work order in one table, with a tab per status, so
@@ -52,7 +51,7 @@ export function BoardPage() {
           <Table.Thead>
             <Table.Tr>
               <Table.Th>№</Table.Th>
-              <Table.Th style={NOWRAP}>{t('fields.plate')}</Table.Th>
+              <Table.Th>{t('fields.plate')}</Table.Th>
               <Table.Th>{t('fields.vehicle')}</Table.Th>
               <Table.Th>{t('board.complaintCol')}</Table.Th>
               <Table.Th>{t('fields.status')}</Table.Th>
@@ -63,16 +62,16 @@ export function BoardPage() {
             {rows.map((wo) => (
               <LinkRow key={wo.id} to={`/work-orders/${wo.id}`}>
                 <Table.Td fw={600}>{wo.number}</Table.Td>
-                <Table.Td fw={500} style={NOWRAP}>{wo.vehicle.plate ?? '—'}</Table.Td>
+                <Table.Td fw={500}>{wo.vehicle.plate ?? '—'}</Table.Td>
                 <Table.Td>{carName(wo.vehicle)}</Table.Td>
                 <Table.Td w="100%" maw={0}>{/* takes the leftover width; long complaints end in … */}
                   <Text size="sm" truncate>{wo.complaint}</Text>
                   {wo.waitingReason && <Text size="xs" c="yellow.8" truncate>{t('workOrder.waitingNote', { reason: wo.waitingReason })}</Text>}
                 </Table.Td>
-                <Table.Td style={NOWRAP}>
+                <Table.Td>
                   <StatusBadge kind="workOrder" status={wo.status} />
                 </Table.Td>
-                <Table.Td c="dimmed" style={NOWRAP}>{formatDate(wo.openedAt)}</Table.Td>
+                <Table.Td c="dimmed">{formatDate(wo.openedAt)}</Table.Td>
               </LinkRow>
             ))}
           </Table.Tbody>

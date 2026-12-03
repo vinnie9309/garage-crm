@@ -6,7 +6,7 @@ import { api } from '../../api/client';
 import type { WorkOrderDetail } from '../../api/types';
 import { Form, RemoveButton } from '../../components/common';
 import { MechanicPicker, useStaff } from '../../components/pickers';
-import { ScrollTable } from '../../components/tables';
+import { ScrollTable, TextCell } from '../../components/tables';
 import { showError } from '../../lib/errors';
 import { formatMoney, laborNetCents, toCents } from '../../lib/format';
 
@@ -82,7 +82,7 @@ function LaborLineRow({ line, canEdit, showMechanic, onAssign, onRemove }: {
   const { nameOf } = useStaff();
   return (
     <Table.Tr>
-      <Table.Td>{line.description}</Table.Td>
+      <TextCell>{line.description}</TextCell>
       {showMechanic && (
         <Table.Td>
           {canEdit ? <MechanicPicker size="xs" label={undefined} clearable w={170} value={line.mechanicId} onChange={onAssign} /> : nameOf(line.mechanicId)}

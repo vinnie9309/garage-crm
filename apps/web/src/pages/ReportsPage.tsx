@@ -1,20 +1,24 @@
 import { BarChart } from '@mantine/charts';
-import { Card, Grid, Group, Table, Text, Title } from '@mantine/core';
+import { Card, Grid, Group, ScrollArea, Table, Text, Title } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { api, query } from '../api/client';
 import { PageHeader, QueryState } from '../components/common';
-import { ScrollTable } from '../components/tables';
+import { ScrollTable, TextCell } from '../components/tables';
 import { formatMoney } from '../lib/format';
+import { monthsInRange } from '../lib/reports';
 
 interface MonthRow { month: string; invoices: number; netCents: number; vatCents: number; totalCents: number; runningTotalCents: number }
 interface MechanicRow { mechanicId: string; name: string; hours: number; laborNetCents: number; rank: number; sharePct: number }
 interface UtilisationRow { mechanicId: string; name: string; bookedHours: number; billedHours: number; utilisationPct: number | null }
 /** partId is null for parts typed onto work orders, which are grouped by name and number. */
 interface PartRow { partId: string | null; sku: string | null; name: string; qty: number; revenueCents: number; sharePct: number }
+
+const MONTH_WIDTH = 64;
+const Y_AXIS_WIDTH = 90;
 
 function useReport<T>(path: string, params: string, enabled: boolean) {
   return useQuery({
@@ -36,6 +40,13 @@ export function ReportsPage() {
   const mechanics = useReport<MechanicRow>('/reports/revenue', range + '&groupBy=mechanic', ready);
   const utilisation = useReport<UtilisationRow>('/reports/mechanic-utilisation', range, ready);
   const parts = useReport<PartRow>('/reports/top-parts', range, ready);
+  const months = monthly.data && from && to ? monthsInRange(monthly.data.items, from, to) : [];
+
+  // A long range opens on its latest months; earlier ones are a scroll to the left.
+  const chartViewport = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    chartViewport.current?.scrollTo({ left: chartViewport.current.scrollWidth });
+  }, [months.length]);
 
   return (
     <>
@@ -55,18 +66,23 @@ export function ReportsPage() {
               )}
             </Group>
             <QueryState isLoading={monthly.isLoading} error={monthly.error}>
-              <BarChart
-                h={260}
-                data={(monthly.data?.items ?? []).map((m) => ({ month: m.month, net: m.netCents / 100, vat: m.vatCents / 100 }))}
-                dataKey="month"
-                type="stacked"
-                series={[
-                  { name: 'net', label: t('common.net'), color: 'indigo.6' },
-                  { name: 'vat', label: t('common.vat'), color: 'indigo.2' },
-                ]}
-                valueFormatter={(v) => formatMoney(Math.round(v * 100))}
-                yAxisProps={{ width: 90 }} // room for "16 000,00 €"
-              />
+              {/* Each month gets room for its label; on a phone a long range scrolls sideways. */}
+              <ScrollArea scrollbars="x" type="auto" offsetScrollbars="x" viewportRef={chartViewport}>
+                <BarChart
+                  h={260}
+                  miw={MONTH_WIDTH * months.length + Y_AXIS_WIDTH}
+                  data={months.map((m) => ({ month: m.month, net: m.netCents / 100, vat: m.vatCents / 100 }))}
+                  dataKey="month"
+                  xAxisProps={{ interval: 0 }} // every month's label, none skipped
+                  type="stacked"
+                  series={[
+                    { name: 'net', label: t('common.net'), color: 'indigo.6' },
+                    { name: 'vat', label: t('common.vat'), color: 'indigo.2' },
+                  ]}
+                  valueFormatter={(v) => formatMoney(Math.round(v * 100))}
+                  yAxisProps={{ width: Y_AXIS_WIDTH }} // room for "16 000,00 €"
+                />
+              </ScrollArea>
             </QueryState>
           </Card>
         </Grid.Col>
@@ -148,7 +164,7 @@ export function ReportsPage() {
                   {parts.data?.items.map((p) => (
                     <Table.Tr key={p.partId ?? `${p.name}|${p.sku}`}>
                       <Table.Td ff="monospace">{p.sku ?? '—'}</Table.Td>
-                      <Table.Td>{p.name}</Table.Td>
+                      <TextCell>{p.name}</TextCell>
                       <Table.Td ta="right">{p.qty}</Table.Td>
                       <Table.Td ta="right">{formatMoney(p.revenueCents)}</Table.Td>
                       <Table.Td ta="right">{p.sharePct}%</Table.Td>
