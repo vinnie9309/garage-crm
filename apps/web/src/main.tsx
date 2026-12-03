@@ -9,9 +9,10 @@ import '@fontsource/onest/600.css';
 import '@fontsource/onest/700.css';
 import '@fontsource/unbounded/600.css';
 import './print.css';
+import './inputs.css';
 import './i18n';
 
-import { Center, createTheme, Loader, MantineProvider, Modal } from '@mantine/core';
+import { Center, createTheme, Loader, MantineProvider, Modal, Table } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
 import { Notifications } from '@mantine/notifications';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -50,6 +51,9 @@ const theme = createTheme({
   headings: { fontFamily: 'Onest, system-ui, sans-serif' },
   components: {
     Modal: Modal.extend({ defaultProps: { centered: true } }), // in the middle of the screen, not near the top
+    // Table cells stay on one line, and a table too wide for the screen scrolls sideways.
+    // Free text (a job, a part, a complaint) goes in a TextCell, which wraps between words.
+    Table: Table.extend({ styles: { th: { whiteSpace: 'nowrap' }, td: { whiteSpace: 'nowrap' } } }),
   },
 });
 

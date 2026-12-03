@@ -1,4 +1,4 @@
-import { Card, Table, type TableProps, type TableTrProps, Text } from '@mantine/core';
+import { Card, Table, type TableProps, type TableTdProps, type TableTrProps, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -30,6 +30,14 @@ export function TableCard({ minWidth, empty, highlightOnHover, children }: {
       )}
     </Card>
   );
+}
+
+/**
+ * A cell for free text, such as a job, a part name or a complaint. Unlike other
+ * cells it wraps, between words only, and is wide enough that most text fits on two lines.
+ */
+export function TextCell(props: TableTdProps) {
+  return <Table.Td miw={220} style={{ whiteSpace: 'normal' }} {...props} />;
 }
 
 /** A table row that opens `to` when clicked. */

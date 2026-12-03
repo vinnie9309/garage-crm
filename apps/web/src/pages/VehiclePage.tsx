@@ -7,7 +7,7 @@ import { api } from '../api/client';
 import type { VehicleDetail, VehicleHistoryItem } from '../api/types';
 import { AddButton, EditButton, Field, InfoField, PageHeader, QueryState, StatusBadge } from '../components/common';
 import { NewWorkOrderModal, VehicleFormModal } from '../components/forms';
-import { LinkRow, ScrollTable } from '../components/tables';
+import { LinkRow, ScrollTable, TextCell } from '../components/tables';
 import { carLabel, formatDate, formatKm } from '../lib/format';
 import { useCan } from '../stores/auth';
 
@@ -86,9 +86,9 @@ function History({ vehicleId }: { vehicleId: string }) {
               <LinkRow key={wo.id} to={`/work-orders/${wo.id}`}>
                 <Table.Td>{wo.number}</Table.Td>
                 <Table.Td>{formatDate(wo.openedAt)}</Table.Td>
-                <Table.Td>
-                  <Text size="sm" lineClamp={1}>{wo.complaint}</Text>
-                </Table.Td>
+                <TextCell>
+                  <Text size="sm" lineClamp={2}>{wo.complaint}</Text>
+                </TextCell>
                 <Table.Td ta="right">{formatKm(wo.mileageInKm)}</Table.Td>
                 <Table.Td>
                   <StatusBadge kind="workOrder" status={wo.status} />

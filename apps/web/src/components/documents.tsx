@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { DocumentLine } from '../lib/documents';
 import { formatMoney } from '../lib/format';
 import { Field } from './common';
-import { ScrollTable } from './tables';
+import { ScrollTable, TextCell } from './tables';
 
 /** Who a printed document is from or for: a label, the name in bold, then any details. */
 export function Party({ label, name, children }: { label: string; name: string; children?: ReactNode }) {
@@ -33,7 +33,7 @@ export function DocumentLinesTable({ lines }: { lines: DocumentLine[] }) {
       <Table.Tbody>
         {lines.map((l) => (
           <Table.Tr key={l.key}>
-            <Table.Td>{l.description}</Table.Td>
+            <TextCell>{l.description}</TextCell>
             <Table.Td ta="right">{l.qty}{l.hours ? t('invoice.hoursUnit') : ''}</Table.Td>
             <Table.Td ta="right">{formatMoney(l.unitCents)}</Table.Td>
             <Table.Td ta="right">{formatMoney(l.netCents)}</Table.Td>

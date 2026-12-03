@@ -7,7 +7,7 @@ import type { WorkOrderDetail } from '../../api/types';
 import { Form, RemoveButton } from '../../components/common';
 import { ExpectedDateInput, OrderButton, OrderFormRow, OrderStatus, PartName, ReceivedButton, SupplierInput } from '../../components/partOrders';
 import { PartPicker } from '../../components/pickers';
-import { ScrollTable } from '../../components/tables';
+import { ScrollTable, TextCell } from '../../components/tables';
 import { showError } from '../../lib/errors';
 import { formatMoney, toCents } from '../../lib/format';
 import { useFields } from '../../lib/useFields';
@@ -48,7 +48,7 @@ export function PartLines({ wo, canEdit, isOffer, onChanged }: { wo: WorkOrderDe
           {wo.partLines.map((l) => (
             <Fragment key={l.id}>
               <Table.Tr>
-                <Table.Td><PartName name={l.name} sku={l.sku} /></Table.Td>
+                <TextCell><PartName name={l.name} sku={l.sku} /></TextCell>
                 <Table.Td ta="right">{l.qty}</Table.Td>
                 <Table.Td ta="right">{formatMoney(l.unitPriceCents)}</Table.Td>
                 <Table.Td ta="right">{formatMoney(l.qty * l.unitPriceCents)}</Table.Td>

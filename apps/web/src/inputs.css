@@ -1,0 +1,11 @@
+/*
+ * iPhone and iPad zoom the page in when a text field with text under 16px gets
+ * focus, and leave it zoomed. On touch screens input text is 16px, so they don't.
+ * (Turning zoom off in the viewport tag would also stop people pinch-zooming.)
+ */
+@media (pointer: coarse) {
+  .mantine-Input-input,
+  .mantine-PasswordInput-innerInput {
+    font-size: 16px;
+  }
+}

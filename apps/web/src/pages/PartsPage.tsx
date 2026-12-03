@@ -7,7 +7,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import type { Part } from '../api/types';
 import { AddButton, Form, LoadMore, PageHeader, QueryState, SearchInput } from '../components/common';
-import { TableCard } from '../components/tables';
+import { TableCard, TextCell } from '../components/tables';
 import { showError, showSuccess } from '../lib/errors';
 import { formatMoney, toCents } from '../lib/format';
 import { useList } from '../lib/useList';
@@ -51,7 +51,7 @@ export function PartsPage() {
             {list.items.map((p) => (
               <Table.Tr key={p.id}>
                 <Table.Td ff="monospace">{p.sku}</Table.Td>
-                <Table.Td>{p.name}</Table.Td>
+                <TextCell>{p.name}</TextCell>
                 <Table.Td ta="right">{formatMoney(p.priceCents)}</Table.Td>
                 <Table.Td ta="right" c="dimmed">{formatMoney(p.costCents)}</Table.Td>
                 <Table.Td ta="right"><StockLevel part={p} /></Table.Td>

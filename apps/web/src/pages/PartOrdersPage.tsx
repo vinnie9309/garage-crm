@@ -7,7 +7,7 @@ import { api, query } from '../api/client';
 import type { PartOrder, WorkOrderStatus } from '../api/types';
 import { AddButton, Form, PageHeader, QueryState, RemoveButton } from '../components/common';
 import { ExpectedDateInput, OrderButton, OrderDetails, OrderFormRow, PartName, ReceivedButton, SupplierInput } from '../components/partOrders';
-import { TableCard } from '../components/tables';
+import { TableCard, TextCell } from '../components/tables';
 import { showError } from '../lib/errors';
 import { carLabel, STATUS_COLORS, toCents } from '../lib/format';
 import { useFields } from '../lib/useFields';
@@ -63,7 +63,7 @@ export function PartOrdersPage() {
             {rows.map((l) => (
               <Fragment key={l.id}>
                 <Table.Tr>
-                  <Table.Td><PartName name={l.name} sku={l.sku} /></Table.Td>
+                  <TextCell><PartName name={l.name} sku={l.sku} /></TextCell>
                   <Table.Td ta="right">{l.qty}</Table.Td>
                   <Table.Td c={l.vehicle ? undefined : 'dimmed'}>{l.vehicle ? carLabel(l.vehicle) : t('partOrder.shopRow')}</Table.Td>
                   <Table.Td>
