@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PageQuery } from '../../common/pagination';
+import { PageQuery, sortParams } from '../../common/pagination';
 
 const cents = z.number().int().min(0).max(100_000_000);
 
@@ -22,7 +22,11 @@ export const UpdatePartSchema = z
   .refine((v) => Object.keys(v).length > 0, 'Provide at least one field to change');
 export type UpdatePartInput = z.output<typeof UpdatePartSchema>;
 
+/** `sku` is the usual order; the others are what people sort by. */
+export const PART_SORTS = ['sku', 'price', 'cost'] as const;
+
 export const ListPartsQuery = PageQuery.extend({
+  ...sortParams(PART_SORTS, 'sku', 'asc'),
   /** Matches SKU or name. */
   q: z.string().trim().min(1).max(100).optional(),
   /** Only parts at or below their reorder level. */

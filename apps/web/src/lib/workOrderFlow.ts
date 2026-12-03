@@ -3,7 +3,7 @@ import type { Role, WorkOrderStatus } from '../api/types';
 /** A button that moves a work order to another status. */
 export interface FlowAction {
   to: WorkOrderStatus;
-  label: 'approve' | 'start' | 'pause' | 'resume' | 'markDone' | 'cancel';
+  label: 'approve' | 'start' | 'pause' | 'resume' | 'markDone' | 'cancel' | 'backToOffer' | 'undoStart' | 'reopen';
   color?: string;
   variant: 'filled' | 'default' | 'subtle';
   roles: Role[];
@@ -27,14 +27,29 @@ const ACTIONS: Record<WorkOrderStatus, FlowAction[]> = {
   cancelled: [],
 };
 
-/** What this role may do with an order in this status: the other actions, and the main one (shown last). */
+/** One step back from each stage, to fix a mistake. Reopening a done order puts its parts back into stock. */
+const BACK: Partial<Record<WorkOrderStatus, FlowAction>> = {
+  approved: { to: 'draft', label: 'backToOffer', variant: 'subtle', roles: STAFF },
+  in_progress: { to: 'approved', label: 'undoStart', variant: 'subtle', roles: STAFF },
+  done: { to: 'in_progress', label: 'reopen', variant: 'subtle', roles: STAFF },
+};
+
+/** What this role may do with an order in this status: a step back, the other actions, and the main one (shown last). */
 export function actionsFor(status: WorkOrderStatus, role: Role) {
   const allowed = ACTIONS[status].filter((a) => a.roles.includes(role));
-  return { others: allowed.slice(0, -1), main: allowed.at(-1) };
+  const back = BACK[status];
+  return { back: back?.roles.includes(role) ? back : undefined, others: allowed.slice(0, -1), main: allowed.at(-1) };
 }
 
 /** Lines and details can change until the work is done. */
 export const isEditable = (status: WorkOrderStatus) => ['draft', 'approved', 'in_progress', 'waiting'].includes(status);
+
+/** What the labour is called at this stage: planned in the offer, done once the repair is finished. */
+export function workLabel(status: WorkOrderStatus) {
+  const step = flowStep(status);
+  if (step === 0) return 'workPlanned';
+  return step >= 2 ? 'workDone' : 'work';
+}
 
 /** Offer → repair → invoice: how many steps are behind the order. Cancelled orders have none (-1). */
 export function flowStep(status: WorkOrderStatus) {

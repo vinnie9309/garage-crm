@@ -1,25 +1,28 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { Selectable } from 'kysely';
-import { z } from 'zod';
-import { containsPattern, decodeCursor, toPage } from '../../common/pagination';
+import { type RawBuilder, type Selectable, sql } from 'kysely';
+import { containsPattern, sortedBy, sortText, toPage } from '../../common/pagination';
 import { TenantDb } from '../../db/tenant-db';
 import type { Customers } from '../../db/types';
-import type { CreateCustomerInput, ListCustomersInput, UpdateCustomerInput } from './customers.schemas';
+import type { CreateCustomerInput, CUSTOMER_SORTS, ListCustomersInput, UpdateCustomerInput } from './customers.schemas';
 
 const COLUMNS = ['id', 'type', 'name', 'phone', 'email', 'vat_number', 'notes', 'created_at', 'updated_at'] as const;
 type CustomerRow = Pick<Selectable<Customers>, (typeof COLUMNS)[number]>;
+
+/** What each sortable column sorts by. */
+const SORTS: Record<(typeof CUSTOMER_SORTS)[number], RawBuilder<unknown>> = {
+  name: sortText(sql`name`),
+};
 
 /** Customers of the caller's shop; RLS scopes every query. */
 @Injectable()
 export class CustomersService {
   constructor(private readonly tenantDb: TenantDb) {}
 
-  async list({ q, limit, cursor }: ListCustomersInput) {
+  async list({ q, sort, dir, limit, cursor }: ListCustomersInput) {
     let query = this.tenantDb.trx
       .selectFrom('customers')
       .select(COLUMNS)
-      .orderBy('name')
-      .orderBy('id')
+      .select(SORTS[sort].as('sort_key'))
       .limit(limit + 1);
     if (q) {
       const pattern = containsPattern(q);
@@ -32,11 +35,8 @@ export class CustomersService {
         ]),
       );
     }
-    if (cursor) {
-      const [name, id] = decodeCursor(cursor, z.tuple([z.string(), z.uuid()]));
-      query = query.where((eb) => eb(eb.refTuple('name', 'id'), '>', eb.tuple(name, id)));
-    }
-    return toPage(await query.execute(), limit, (r) => [r.name, r.id], toDto);
+    query = sortedBy(query, SORTS[sort], dir, cursor);
+    return toPage(await query.execute(), limit, (r) => [r.sort_key, r.id], toDto);
   }
 
   /** The customer with a summary of their vehicles. */

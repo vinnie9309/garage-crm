@@ -1,10 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { type Selectable, sql } from 'kysely';
+import { type RawBuilder, type Selectable, sql } from 'kysely';
 import { z } from 'zod';
-import { containsPattern, decodeCursor, toPage } from '../../common/pagination';
+import { containsPattern, decodeCursor, sortedBy, toPage } from '../../common/pagination';
 import { TenantDb } from '../../db/tenant-db';
 import type { Parts } from '../../db/types';
-import type { CreatePartInput, ListPartsInput, UpdatePartInput } from './parts.schemas';
+import type { CreatePartInput, ListPartsInput, PART_SORTS, UpdatePartInput } from './parts.schemas';
 
 const COLUMNS = [
   'id', 'sku', 'name', 'supplier_id', 'cost_cents', 'price_cents', 'qty_on_hand', 'reorder_level', 'created_at', 'updated_at',
@@ -12,26 +12,30 @@ const COLUMNS = [
 type PartRow = Pick<Selectable<Parts>, (typeof COLUMNS)[number]>;
 
 /** The parts catalogue. Stock levels change only through StockService. */
+/** What each sortable column sorts by. */
+const SORTS: Record<(typeof PART_SORTS)[number], RawBuilder<unknown>> = {
+  sku: sql`sku`,
+  price: sql`price_cents`,
+  cost: sql`cost_cents`,
+};
+
 @Injectable()
 export class PartsService {
   constructor(private readonly tenantDb: TenantDb) {}
 
-  async list({ q, lowStock, limit, cursor }: ListPartsInput) {
+  async list({ q, lowStock, sort, dir, limit, cursor }: ListPartsInput) {
     let query = this.tenantDb.trx
       .selectFrom('parts')
       .select(COLUMNS)
-      .orderBy('sku') // unique per shop
+      .select(SORTS[sort].as('sort_key'))
       .limit(limit + 1);
     if (q) {
       const pattern = containsPattern(q);
       query = query.where((eb) => eb.or([eb('sku', 'ilike', pattern), eb('name', 'ilike', pattern)]));
     }
     if (lowStock) query = query.whereRef('qty_on_hand', '<=', 'reorder_level');
-    if (cursor) {
-      const [sku] = decodeCursor(cursor, z.tuple([z.string()]));
-      query = query.where('sku', '>', sku);
-    }
-    return toPage(await query.execute(), limit, (r) => [r.sku], toDto);
+    query = sortedBy(query, SORTS[sort], dir, cursor);
+    return toPage(await query.execute(), limit, (r) => [r.sort_key, r.id], toDto);
   }
 
   async get(id: string) {

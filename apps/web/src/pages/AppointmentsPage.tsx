@@ -1,17 +1,18 @@
-import { ActionIcon, Button, Card, Group, Menu, Modal, NumberInput, SimpleGrid, Stack, Text, Textarea, Title } from '@mantine/core';
+import { ActionIcon, Anchor, Button, Card, Group, Menu, Modal, NumberInput, Select, SimpleGrid, Stack, Text, Textarea, Title } from '@mantine/core';
 import { DateInput, TimeInput } from '@mantine/dates';
 import { useDisclosure } from '@mantine/hooks';
-import { IconChevronLeft, IconChevronRight, IconDots } from '@tabler/icons-react';
+import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { api, query } from '../api/client';
-import type { AppointmentListItem } from '../api/types';
-import { AddButton, Form, PageHeader, QueryState, StatusBadge } from '../components/common';
+import type { AppointmentListItem, AppointmentStatus } from '../api/types';
+import { AddButton, Form, MoreButton, PageHeader, QueryState, StatusBadge } from '../components/common';
 import { MechanicPicker, useStaff, VehiclePicker } from '../components/pickers';
 import { mondayOf, startingOn, workDays } from '../lib/appointments';
+import { confirmDanger } from '../lib/confirm';
 import { showError, showSuccess } from '../lib/errors';
 import { carLabel, formatDate, formatTime } from '../lib/format';
 import { useCan } from '../stores/auth';
@@ -23,6 +24,8 @@ export function AppointmentsPage() {
   const queryClient = useQueryClient();
   const [weekStart, setWeekStart] = useState(() => mondayOf(dayjs()));
   const [newOpen, newModal] = useDisclosure();
+  const [editOpen, editModal] = useDisclosure();
+  const [editing, setEditing] = useState<AppointmentListItem>();
 
   const from = weekStart.toISOString();
   const to = weekStart.add(7, 'day').toISOString();
@@ -49,11 +52,21 @@ export function AppointmentsPage() {
       <QueryState isLoading={isLoading} error={error}>
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3, xl: 6 }} spacing="sm">
           {workDays(weekStart).map((day) => (
-            <DayColumn key={day.toISOString()} day={day} items={startingOn(data?.items ?? [], day)} onStatus={(id, status) => setStatus.mutate({ id, status })} />
+            <DayColumn
+              key={day.toISOString()}
+              day={day}
+              items={startingOn(data?.items ?? [], day)}
+              onStatus={(id, status) => setStatus.mutate({ id, status })}
+              onEdit={(a) => {
+                setEditing(a);
+                editModal.open();
+              }}
+            />
           ))}
         </SimpleGrid>
       </QueryState>
-      <BookModal key={String(newOpen)} opened={newOpen} onClose={newModal.close} />
+      <AppointmentModal key={String(newOpen)} opened={newOpen} onClose={newModal.close} />
+      <AppointmentModal key={`${editing?.id}-${editOpen}`} appointment={editing} opened={editOpen} onClose={editModal.close} />
     </>
   );
 }
@@ -77,16 +90,17 @@ function WeekNav({ weekStart, onChange }: { weekStart: Dayjs; onChange: (monday:
 }
 
 type OnStatus = (id: string, status: 'done' | 'cancelled') => void;
+type OnEdit = (appointment: AppointmentListItem) => void;
 
-function DayColumn({ day, items, onStatus }: { day: Dayjs; items: AppointmentListItem[]; onStatus: OnStatus }) {
+function DayColumn({ day, items, onStatus, onEdit }: { day: Dayjs; items: AppointmentListItem[]; onStatus: OnStatus; onEdit: OnEdit }) {
   const { t } = useTranslation();
   const isToday = day.isSame(dayjs(), 'day');
   return (
-    <Card withBorder p="sm" bg={isToday ? 'indigo.0' : 'gray.0'}>
+    <Card withBorder p="sm" bg={isToday ? 'var(--mantine-primary-color-light)' : undefined}>
       <Title order={6} mb="xs">{day.format('ddd D MMM')}</Title>
       <Stack gap="xs">
         {items.map((a) => (
-          <AppointmentCard key={a.id} appointment={a} onStatus={onStatus} />
+          <AppointmentCard key={a.id} appointment={a} onStatus={onStatus} onEdit={onEdit} />
         ))}
         {items.length === 0 && <Text size="xs" c="dimmed">{t('appointment.free')}</Text>}
       </Stack>
@@ -94,7 +108,7 @@ function DayColumn({ day, items, onStatus }: { day: Dayjs; items: AppointmentLis
   );
 }
 
-function AppointmentCard({ appointment: a, onStatus }: { appointment: AppointmentListItem; onStatus: OnStatus }) {
+function AppointmentCard({ appointment: a, onStatus, onEdit }: { appointment: AppointmentListItem; onStatus: OnStatus; onEdit: OnEdit }) {
   const can = useCan();
   const { nameOf } = useStaff();
   const staffView = can('owner', 'advisor');
@@ -102,11 +116,11 @@ function AppointmentCard({ appointment: a, onStatus }: { appointment: Appointmen
     <Card withBorder p="xs" opacity={a.status === 'cancelled' ? 0.5 : 1}>
       <Group justify="space-between" gap={4} wrap="nowrap">
         <Text size="sm" fw={600}>{formatTime(a.startsAt)}–{formatTime(a.endsAt)}</Text>
-        {staffView && a.status === 'booked' && <AppointmentMenu onStatus={(status) => onStatus(a.id, status)} />}
+        {staffView && <AppointmentMenu booked={a.status === 'booked'} onEdit={() => onEdit(a)} onStatus={(status) => onStatus(a.id, status)} />}
       </Group>
-      <Text size="sm" component={Link} to={`/vehicles/${a.vehicle.id}`}>
+      <Anchor size="sm" component={Link} to={`/vehicles/${a.vehicle.id}`}>
         {carLabel(a.vehicle)}
-      </Text>
+      </Anchor>
       {staffView && <Text size="xs" c="dimmed">{nameOf(a.mechanicId)}</Text>}
       {a.note && <Text size="xs" lineClamp={2}>{a.note}</Text>}
       {a.status !== 'booked' && <StatusBadge kind="appointment" status={a.status} />}
@@ -114,58 +128,71 @@ function AppointmentCard({ appointment: a, onStatus }: { appointment: Appointmen
   );
 }
 
-function AppointmentMenu({ onStatus }: { onStatus: (status: 'done' | 'cancelled') => void }) {
+/** Edit is always there; the quick "done" and "cancel" only while the appointment is booked. */
+function AppointmentMenu({ booked, onEdit, onStatus }: { booked: boolean; onEdit: () => void; onStatus: (status: 'done' | 'cancelled') => void }) {
   const { t } = useTranslation();
   return (
     <Menu position="bottom-end">
       <Menu.Target>
-        <ActionIcon variant="subtle" size="sm" aria-label={t('appointment.actions')}>
-          <IconDots size={14} />
-        </ActionIcon>
+        <MoreButton size="sm" aria-label={t('appointment.actions')} />
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item onClick={() => onStatus('done')}>{t('appointment.markDone')}</Menu.Item>
-        <Menu.Item color="red" onClick={() => onStatus('cancelled')}>{t('appointment.cancel')}</Menu.Item>
+        <Menu.Item onClick={onEdit}>{t('common.edit')}</Menu.Item>
+        {booked && <Menu.Item onClick={() => onStatus('done')}>{t('appointment.markDone')}</Menu.Item>}
+        {booked && (
+          <Menu.Item
+            color="red"
+            onClick={() =>
+              confirmDanger({ message: t('appointment.confirmCancel'), confirmLabel: t('appointment.cancel'), onConfirm: () => onStatus('cancelled') })
+            }
+          >
+            {t('appointment.cancel')}
+          </Menu.Item>
+        )}
       </Menu.Dropdown>
     </Menu>
   );
 }
 
-function BookModal({ opened, onClose }: { opened: boolean; onClose: () => void }) {
+/** Books a new appointment, or with `appointment` changes any field of an existing one, its status included. */
+function AppointmentModal({ appointment, opened, onClose }: { appointment?: AppointmentListItem; opened: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [vehicleId, setVehicleId] = useState<string | null>(null);
-  const [mechanicId, setMechanicId] = useState<string | null>(null);
-  const [date, setDate] = useState<string | null>(dayjs().add(1, 'day').format('YYYY-MM-DD'));
-  const [time, setTime] = useState('09:00');
-  const [hours, setHours] = useState<number | string>(1);
-  const [note, setNote] = useState('');
+  const starts = appointment ? dayjs(appointment.startsAt) : dayjs().add(1, 'day').hour(9).minute(0);
+  const [vehicleId, setVehicleId] = useState<string | null>(appointment?.vehicle.id ?? null);
+  const [mechanicId, setMechanicId] = useState<string | null>(appointment?.mechanicId ?? null);
+  const [date, setDate] = useState<string | null>(starts.format('YYYY-MM-DD'));
+  const [time, setTime] = useState(starts.format('HH:mm'));
+  const [hours, setHours] = useState<number | string>(appointment ? dayjs(appointment.endsAt).diff(starts, 'minute') / 60 : 1);
+  const [note, setNote] = useState(appointment?.note ?? '');
+  const [status, setStatus] = useState<AppointmentStatus>(appointment?.status ?? 'booked');
 
-  const book = useMutation({
+  const save = useMutation({
     mutationFn: () => {
       // Date and time are in the browser's time zone (the shop's, in practice).
       const start = dayjs(`${date}T${time}`);
-      return api.post('/appointments', {
+      const body = {
         vehicleId,
         mechanicId,
         startsAt: start.toISOString(),
         endsAt: start.add(Number(hours) * 60, 'minute').toISOString(),
         note: note.trim() || null,
-      });
+      };
+      return appointment ? api.patch(`/appointments/${appointment.id}`, { ...body, status }) : api.post('/appointments', body);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['appointments'] });
-      showSuccess(t('appointment.booked'));
+      showSuccess(t(appointment ? 'appointment.saved' : 'appointment.booked'));
       onClose();
     },
     onError: showError, // 409 OVERLAP: the mechanic is busy then
   });
 
   return (
-    <Modal opened={opened} onClose={onClose} title={t('appointment.bookTitle')}>
-      <Form onSubmit={() => book.mutate()}>
+    <Modal opened={opened} onClose={onClose} title={t(appointment ? 'appointment.editTitle' : 'appointment.bookTitle')}>
+      <Form onSubmit={() => save.mutate()}>
         <Stack>
-          <VehiclePicker value={vehicleId} onChange={setVehicleId} required />
+          <VehiclePicker value={vehicleId} onChange={setVehicleId} selected={appointment?.vehicle} required />
           <MechanicPicker value={mechanicId} onChange={setMechanicId} required />
           <Group grow>
             <DateInput label={t('appointment.date')} required value={date} onChange={setDate} valueFormat="DD MMM YYYY" />
@@ -173,8 +200,17 @@ function BookModal({ opened, onClose }: { opened: boolean; onClose: () => void }
           </Group>
           <NumberInput label={t('appointment.duration')} min={0.25} max={12} step={0.5} decimalScale={2} value={hours} onChange={setHours} />
           <Textarea label={t('appointment.note')} autosize value={note} onChange={(e) => setNote(e.currentTarget.value)} />
-          <Button type="submit" loading={book.isPending} disabled={!vehicleId || !mechanicId || !date || !time}>
-            {t('appointment.book')}
+          {appointment && (
+            <Select
+              label={t('fields.status')}
+              allowDeselect={false}
+              value={status}
+              onChange={(v) => v && setStatus(v as AppointmentStatus)}
+              data={(['booked', 'done', 'cancelled'] as const).map((s) => ({ value: s, label: t(`status.appointment.${s}`) }))}
+            />
+          )}
+          <Button type="submit" loading={save.isPending} disabled={!vehicleId || !mechanicId || !date || !time}>
+            {t(appointment ? 'common.save' : 'appointment.book')}
           </Button>
         </Stack>
       </Form>

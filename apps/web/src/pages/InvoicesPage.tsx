@@ -3,14 +3,19 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Invoice, InvoiceStatus } from '../api/types';
 import { LoadMore, PageHeader, QueryState, StatusBadge } from '../components/common';
-import { LinkRow, TableCard } from '../components/tables';
+import { LinkRow, SortTh, TableCard } from '../components/tables';
 import { formatDate, formatMoney, invoiceNumber } from '../lib/format';
+import { sortParams, useSort } from '../lib/sort';
 import { useList } from '../lib/useList';
+
+/** How each column sorts; the API does the sorting, so every page follows it. */
+const SORTS = { issued: 'date', total: 'number', owed: 'number' } as const;
 
 export function InvoicesPage() {
   const { t } = useTranslation();
   const [status, setStatus] = useState<'all' | InvoiceStatus>('all');
-  const list = useList<Invoice>('/invoices', { status: status === 'all' ? undefined : status });
+  const sorting = useSort(SORTS);
+  const list = useList<Invoice>('/invoices', { status: status === 'all' ? undefined : status, ...sortParams(sorting.sort) });
 
   return (
     <>
@@ -31,9 +36,9 @@ export function InvoicesPage() {
           <Table.Thead>
             <Table.Tr>
               <Table.Th>{t('invoice.number')}</Table.Th>
-              <Table.Th>{t('invoice.issued')}</Table.Th>
-              <Table.Th ta="right">{t('common.total')}</Table.Th>
-              <Table.Th ta="right">{t('invoice.owed')}</Table.Th>
+              <SortTh column="issued" {...sorting}>{t('invoice.issued')}</SortTh>
+              <SortTh column="total" ta="right" {...sorting}>{t('common.total')}</SortTh>
+              <SortTh column="owed" ta="right" {...sorting}>{t('invoice.owed')}</SortTh>
               <Table.Th>{t('fields.status')}</Table.Th>
             </Table.Tr>
           </Table.Thead>

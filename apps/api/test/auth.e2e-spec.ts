@@ -20,6 +20,7 @@ describe('auth', () => {
       fullName: 'Shop Owner',
       role: 'owner',
       active: true,
+      deleted: false,
       createdAt: expect.any(String),
     });
   });

@@ -7,8 +7,10 @@ import type { WorkOrderDetail } from '../../api/types';
 import { Form, RemoveButton } from '../../components/common';
 import { MechanicPicker, useStaff } from '../../components/pickers';
 import { ScrollTable, TextCell } from '../../components/tables';
+import { confirmDanger } from '../../lib/confirm';
 import { showError } from '../../lib/errors';
 import { formatMoney, laborNetCents, toCents } from '../../lib/format';
+import { workLabel } from '../../lib/workOrderFlow';
 
 type LaborLine = WorkOrderDetail['laborLines'][number];
 
@@ -23,6 +25,7 @@ interface Props {
 /** The work to do, with who does it once the repair has started. */
 export function LaborLines({ wo, canEdit, isOffer, onChanged, onError }: Props) {
   const { t } = useTranslation();
+  const work = t(`workOrder.${workLabel(wo.status)}`);
   const remove = useMutation({
     mutationFn: (lineId: string) => api.delete(`/work-orders/${wo.id}/labor-lines/${lineId}`),
     onSuccess: onChanged,
@@ -41,7 +44,7 @@ export function LaborLines({ wo, canEdit, isOffer, onChanged, onError }: Props) 
       <ScrollTable minWidth={560}>
         <Table.Thead>
           <Table.Tr>
-            <Table.Th>{t('workOrder.work')}</Table.Th>
+            <Table.Th>{work}</Table.Th>
             {!isOffer && <Table.Th>{t('fields.mechanic')}</Table.Th>}
             <Table.Th ta="right">{t('workOrder.hours')}</Table.Th>
             <Table.Th ta="right">{t('workOrder.rate')}</Table.Th>
@@ -57,7 +60,13 @@ export function LaborLines({ wo, canEdit, isOffer, onChanged, onError }: Props) 
               canEdit={canEdit}
               showMechanic={!isOffer}
               onAssign={(mechanicId) => assign.mutate({ lineId: l.id, mechanicId })}
-              onRemove={() => remove.mutate(l.id)}
+              onRemove={() =>
+                confirmDanger({
+                  message: t('workOrder.confirmRemoveLine', { name: l.description }),
+                  confirmLabel: t('common.removeLine'),
+                  onConfirm: () => remove.mutate(l.id),
+                })
+              }
             />
           ))}
           {wo.laborLines.length === 0 && (
@@ -67,7 +76,7 @@ export function LaborLines({ wo, canEdit, isOffer, onChanged, onError }: Props) 
           )}
         </Table.Tbody>
       </ScrollTable>
-      {canEdit && <AddLaborForm workOrderId={wo.id} withMechanic={!isOffer} onAdded={onChanged} />}
+      {canEdit && <AddLaborForm workOrderId={wo.id} label={work} withMechanic={!isOffer} onAdded={onChanged} />}
     </Card>
   );
 }
@@ -100,7 +109,7 @@ function LaborLineRow({ line, canEdit, showMechanic, onAssign, onRemove }: {
   );
 }
 
-function AddLaborForm({ workOrderId, withMechanic, onAdded }: { workOrderId: string; withMechanic: boolean; onAdded: () => void }) {
+function AddLaborForm({ workOrderId, label, withMechanic, onAdded }: { workOrderId: string; label: string; withMechanic: boolean; onAdded: () => void }) {
   const { t } = useTranslation();
   const [description, setDescription] = useState('');
   const [hours, setHours] = useState<number | string>(1);
@@ -120,7 +129,7 @@ function AddLaborForm({ workOrderId, withMechanic, onAdded }: { workOrderId: str
   return (
     <Form onSubmit={() => add.mutate()}>
       <Group mt="sm" align="end" wrap="wrap">
-        <TextInput label={t('workOrder.work')} placeholder={t('workOrder.workPlaceholder')} required style={{ flex: 2, minWidth: 180 }} value={description} onChange={(e) => setDescription(e.currentTarget.value)} />
+        <TextInput label={label} placeholder={t('workOrder.workPlaceholder')} required style={{ flex: 2, minWidth: 180 }} value={description} onChange={(e) => setDescription(e.currentTarget.value)} />
         {withMechanic && <MechanicPicker value={mechanicId} onChange={setMechanicId} clearable style={{ flex: 1, minWidth: 150 }} />}
         <NumberInput label={t('workOrder.hours')} min={0.01} step={0.25} decimalScale={2} w={90} value={hours} onChange={setHours} />
         <NumberInput label={t('workOrder.ratePerHour')} min={0} decimalScale={2} w={100} value={rate} onChange={setRate} />

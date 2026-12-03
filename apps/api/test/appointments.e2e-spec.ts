@@ -59,17 +59,27 @@ describe('appointments', () => {
     expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
   });
 
-  it('checks overlaps when rescheduling, and freezes finished appointments', async () => {
+  it('checks overlaps when rescheduling', async () => {
     await book(4, 8, 10).expect(201);
     const later = await book(4, 12, 13).expect(201);
     await as(shop.accessToken).patch(`/appointments/${later.body.id}`, { startsAt: '2027-03-04T14:00:00Z' }).expect(422); // now ends before it starts
     await as(shop.accessToken)
       .patch(`/appointments/${later.body.id}`, { startsAt: '2027-03-04T09:00:00Z', endsAt: '2027-03-04T11:00:00Z' })
       .expect(409);
+  });
 
-    await as(shop.accessToken).patch(`/appointments/${later.body.id}`, { status: 'done' }).expect(200);
-    const closed = await as(shop.accessToken).patch(`/appointments/${later.body.id}`, { note: 'too late' }).expect(409);
-    expect(closed.body.code).toBe('APPOINTMENT_CLOSED');
+  it('edits appointments in any status, and checks the slot when one is reopened', async () => {
+    const first = await book(6, 8, 10).expect(201);
+    await as(shop.accessToken).patch(`/appointments/${first.body.id}`, { status: 'done' }).expect(200);
+    const moved = await as(shop.accessToken)
+      .patch(`/appointments/${first.body.id}`, { startsAt: '2027-03-06T13:00:00Z', endsAt: '2027-03-06T15:00:00Z', status: 'booked' })
+      .expect(200);
+    expect(moved.body).toMatchObject({ status: 'booked', startsAt: '2027-03-06T13:00:00.000Z' });
+
+    // A cancelled appointment frees its slot; reopening it while the slot is taken is refused.
+    await as(shop.accessToken).patch(`/appointments/${first.body.id}`, { status: 'cancelled' }).expect(200);
+    await book(6, 13, 15).expect(201);
+    await as(shop.accessToken).patch(`/appointments/${first.body.id}`, { status: 'booked' }).expect(409);
   });
 
   it('validates times', async () => {

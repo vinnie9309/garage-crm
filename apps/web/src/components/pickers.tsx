@@ -50,10 +50,13 @@ function SearchPicker<T extends { id: string }>({ path, toLabel, pinned, value, 
 }
 
 /** Pick a vehicle by plate, VIN, make or model. `selected` keeps a just-added vehicle listed. */
-export function VehiclePicker({ selected, ...props }: PickerProps & { selected?: Vehicle }) {
+/** Enough of a car to show it in the list: a full Vehicle, or the car on an appointment. */
+type CarRef = Pick<Vehicle, 'id' | 'plate' | 'make' | 'model'>;
+
+export function VehiclePicker({ selected, ...props }: PickerProps & { selected?: CarRef }) {
   const { t } = useTranslation();
   return (
-    <SearchPicker<Vehicle>
+    <SearchPicker<CarRef>
       path="/vehicles"
       toLabel={carLabel}
       pinned={selected}

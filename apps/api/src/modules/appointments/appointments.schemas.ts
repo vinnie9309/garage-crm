@@ -17,7 +17,7 @@ export const CreateAppointmentSchema = z
   .refine((a) => a.endsAt.getTime() - a.startsAt.getTime() <= 12 * HOUR, { message: 'an appointment is at most 12 hours', path: ['endsAt'] });
 export type CreateAppointmentInput = z.output<typeof CreateAppointmentSchema>;
 
-/** Rescheduling and reassigning work only while booked; `status` closes the appointment. */
+/** Any field can change, in any status: a no-show can be moved, cancelled or reopened. */
 export const UpdateAppointmentSchema = z
   .object({
     vehicleId: z.uuid(),
@@ -25,7 +25,7 @@ export const UpdateAppointmentSchema = z
     startsAt: instant,
     endsAt: instant,
     note: z.string().trim().max(1000).nullable(),
-    status: z.enum(['done', 'cancelled']),
+    status: z.enum(['booked', 'done', 'cancelled']),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Provide at least one field to change');

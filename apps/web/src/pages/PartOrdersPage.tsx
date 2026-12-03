@@ -7,14 +7,20 @@ import { api, query } from '../api/client';
 import type { PartOrder, WorkOrderStatus } from '../api/types';
 import { AddButton, Form, PageHeader, QueryState, RemoveButton } from '../components/common';
 import { ExpectedDateInput, OrderButton, OrderDetails, OrderFormRow, PartName, ReceivedButton, SupplierInput } from '../components/partOrders';
-import { TableCard, TextCell } from '../components/tables';
+import { SortTh, TableCard, TextCell } from '../components/tables';
+import { confirmDanger } from '../lib/confirm';
 import { showError } from '../lib/errors';
 import { carLabel, STATUS_COLORS, toCents } from '../lib/format';
+import { type SortColumn, time, useSortedRows } from '../lib/sort';
 import { useFields } from '../lib/useFields';
 import { useWorkOrdersByStatus } from '../lib/useWorkOrders';
 
 type Tab = 'needed' | 'ordered';
 const TABS: Tab[] = ['needed', 'ordered'];
+
+const SORTS = {
+  expected: { type: 'date', value: (l) => time(l.expectedOn) },
+} satisfies Record<string, SortColumn<PartOrder>>;
 
 /** What still has to be ordered, and what is on its way: for the cars in repair, and for the shop itself. */
 export function PartOrdersPage() {
@@ -30,7 +36,7 @@ export function PartOrdersPage() {
   });
   const lists = { needed: results[0].data, ordered: results[1].data };
   const current = results[TABS.indexOf(tab)];
-  const rows = lists[tab] ?? [];
+  const { rows, ...sorting } = useSortedRows(lists[tab], SORTS);
   const columns = tab === 'needed' ? 5 : 6;
 
   return (
@@ -55,7 +61,11 @@ export function PartOrdersPage() {
               <Table.Th ta="right">{t('workOrder.qty')}</Table.Th>
               <Table.Th>{t('partOrder.vehicle')}</Table.Th>
               <Table.Th>{t('partOrder.workOrder')}</Table.Th>
-              {tab === 'ordered' && <Table.Th>{t('partOrder.supplier')} · {t('partOrder.expected')}</Table.Th>}
+              {tab === 'ordered' && (
+                <SortTh column="expected" {...sorting}>
+                  {t('partOrder.supplier')} · {t('partOrder.expected')}
+                </SortTh>
+              )}
               <Table.Th />
             </Table.Tr>
           </Table.Thead>
@@ -126,7 +136,13 @@ function ShopOrderActions({ order }: { order: PartOrder }) {
       <RemoveButton
         label={t('partOrder.cancel')}
         loading={cancel.isPending}
-        onClick={() => window.confirm(t('partOrder.confirmCancel', { name: order.name })) && cancel.mutate()}
+        onClick={() =>
+          confirmDanger({
+            message: t('partOrder.confirmCancel', { name: order.name }),
+            confirmLabel: t('partOrder.cancel'),
+            onConfirm: () => cancel.mutate(),
+          })
+        }
       />
     </Group>
   );

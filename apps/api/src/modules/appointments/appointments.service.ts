@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { Selectable } from 'kysely';
 import { TenantDb } from '../../db/tenant-db';
 import type { Appointments } from '../../db/types';
@@ -64,18 +64,12 @@ export class AppointmentsService {
     return toDto(row);
   }
 
-  /** Booked appointments can be moved, reassigned, done or cancelled; done and cancelled ones are final. */
+  /**
+   * Any appointment can be changed, whatever its status: moved, extended, reassigned,
+   * marked done, cancelled, or reopened. Reopening a cancelled one takes its slot back,
+   * so the overlap constraint checks it again (409 if the slot is taken).
+   */
   async update(id: string, input: UpdateAppointmentInput) {
-    const current = await this.tenantDb.trx
-      .selectFrom('appointments')
-      .select('status')
-      .where('id', '=', id)
-      .forUpdate()
-      .executeTakeFirst();
-    if (!current) throw new NotFoundException();
-    if (current.status !== 'booked') {
-      throw new ConflictException({ code: 'APPOINTMENT_CLOSED', message: `A ${current.status} appointment can no longer be changed` });
-    }
     if (input.mechanicId) await this.assertActiveStaff(input.mechanicId);
 
     // A CHECK constraint rejects an end before the start (422), whichever of the two changed.
@@ -91,7 +85,8 @@ export class AppointmentsService {
       })
       .where('id', '=', id)
       .returning(COLUMNS)
-      .executeTakeFirstOrThrow();
+      .executeTakeFirst();
+    if (!row) throw new NotFoundException();
     return toDto(row);
   }
 

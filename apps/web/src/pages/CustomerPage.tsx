@@ -9,6 +9,7 @@ import type { CustomerDetail } from '../api/types';
 import { EditButton, InfoField, PageHeader, QueryState } from '../components/common';
 import { CustomerFormModal, VehicleFormModal } from '../components/forms';
 import { LinkRow, ScrollTable } from '../components/tables';
+import { confirmDanger } from '../lib/confirm';
 import { showError, showSuccess } from '../lib/errors';
 import { carName } from '../lib/format';
 import { useCan } from '../stores/auth';
@@ -50,7 +51,13 @@ export function CustomerPage() {
                   color="red"
                   leftSection={<IconTrash size={16} />}
                   loading={remove.isPending}
-                  onClick={() => window.confirm(t('customer.confirmDelete', { name: customer.name })) && remove.mutate()}
+                  onClick={() =>
+                    confirmDanger({
+                      message: t('customer.confirmDelete', { name: customer.name }),
+                      confirmLabel: t('common.delete'),
+                      onConfirm: () => remove.mutate(),
+                    })
+                  }
                 >
                   {t('common.delete')}
                 </Button>

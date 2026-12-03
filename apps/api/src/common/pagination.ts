@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { type RawBuilder, type SelectQueryBuilder, sql } from 'kysely';
 import { z } from 'zod';
 
 export const PageQuery = z.object({
@@ -36,6 +37,36 @@ export function toPage<R, T>(rows: R[], limit: number, cursorOf: (row: R) => unk
     items: items.map(map),
     nextCursor: rows.length > limit ? encodeCursor(cursorOf(items[items.length - 1])) : null,
   };
+}
+
+export type SortDir = 'asc' | 'desc';
+
+/** Text as a Bulgarian reader expects it: Cyrillic, then Latin, ignoring case. */
+export const sortText = (expression: RawBuilder<unknown>) => sql`lower(${expression}) COLLATE "bg-x-icu"`;
+
+/** The `sort` and `dir` query parameters of a list that can be sorted by any of `keys`. */
+export function sortParams<K extends string>(keys: readonly [K, ...K[]], sort: K, dir: SortDir) {
+  return { sort: z.enum(keys).default(sort), dir: z.enum(['asc', 'desc']).default(dir) };
+}
+
+/**
+ * Orders a single-table list by one expression, empty values last either way, then by
+ * id to break ties; with a cursor, continues after that row. The expression must come
+ * from the service's own map of sort keys, never from input. Select it as `sort_key`,
+ * and page with `(r) => [r.sort_key, r.id]`.
+ */
+export function sortedBy<QB extends SelectQueryBuilder<any, any, any>>(query: QB, key: RawBuilder<unknown>, dir: SortDir, cursor?: string): QB {
+  const order = sql.raw(dir);
+  const after = sql.raw(dir === 'asc' ? '>' : '<');
+  const sorted = query.orderBy(sql`${key} ${order} NULLS LAST`).orderBy(sql`id ${order}`) as QB;
+  if (!cursor) return sorted;
+
+  const [value, id] = decodeCursor(cursor, z.tuple([z.union([z.string(), z.number()]).nullable(), z.uuid()]));
+  return sorted.where(
+    value === null
+      ? sql<boolean>`${key} IS NULL AND id ${after} ${id}`
+      : sql<boolean>`(${key} ${after} ${value} OR ${key} IS NULL OR (${key} = ${value} AND id ${after} ${id}))`,
+  ) as QB;
 }
 
 /** Escapes % and _ so user input is matched literally inside ILIKE patterns. */

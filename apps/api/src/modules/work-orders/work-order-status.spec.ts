@@ -11,11 +11,14 @@ describe('work order status machine', () => {
       [
         'draft→approved',
         'draft→cancelled',
+        'approved→draft',
         'approved→in_progress',
+        'in_progress→approved',
         'approved→cancelled',
         'in_progress→waiting',
         'waiting→in_progress',
         'in_progress→done',
+        'done→in_progress',
         'done→invoiced',
       ].sort(),
     );

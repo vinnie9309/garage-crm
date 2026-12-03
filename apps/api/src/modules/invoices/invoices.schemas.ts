@@ -1,7 +1,11 @@
 import { z } from 'zod';
-import { PageQuery } from '../../common/pagination';
+import { PageQuery, sortParams } from '../../common/pagination';
+
+/** Numbers are issued in date order, so `issued` sorts by number. */
+export const INVOICE_SORTS = ['issued', 'total', 'owed'] as const;
 
 export const ListInvoicesQuery = PageQuery.extend({
+  ...sortParams(INVOICE_SORTS, 'issued', 'desc'),
   status: z.enum(['issued', 'paid', 'void']).optional(),
   workOrderId: z.uuid().optional(),
 });

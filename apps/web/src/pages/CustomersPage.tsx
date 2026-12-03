@@ -5,17 +5,22 @@ import { useNavigate } from 'react-router';
 import type { Customer } from '../api/types';
 import { AddButton, LoadMore, PageHeader, QueryState, SearchInput } from '../components/common';
 import { CustomerFormModal } from '../components/forms';
-import { LinkRow, TableCard } from '../components/tables';
+import { LinkRow, SortTh, TableCard } from '../components/tables';
+import { sortParams, useSort } from '../lib/sort';
 import { useList } from '../lib/useList';
 import { useSearch } from '../lib/useSearch';
 import { useCan } from '../stores/auth';
+
+/** How each column sorts; the API does the sorting, so every page follows it. */
+const SORTS = { name: 'text' } as const;
 
 export function CustomersPage() {
   const { t } = useTranslation();
   const can = useCan();
   const navigate = useNavigate();
   const { search, setSearch, q } = useSearch();
-  const list = useList<Customer>('/customers', { q });
+  const sorting = useSort(SORTS);
+  const list = useList<Customer>('/customers', { q, ...sortParams(sorting.sort) });
   const [newOpen, newModal] = useDisclosure();
 
   return (
@@ -28,7 +33,7 @@ export function CustomersPage() {
         <TableCard minWidth={560} highlightOnHover empty={list.items.length === 0 && t('customer.none')}>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>{t('fields.name')}</Table.Th>
+              <SortTh column="name" {...sorting}>{t('fields.name')}</SortTh>
               <Table.Th>{t('fields.phone')}</Table.Th>
               <Table.Th>{t('fields.email')}</Table.Th>
               <Table.Th>{t('fields.type')}</Table.Th>

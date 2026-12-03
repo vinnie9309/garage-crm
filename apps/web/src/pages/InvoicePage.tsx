@@ -9,6 +9,7 @@ import type { InvoiceDetail, PaymentMethod } from '../api/types';
 import { Field, Form, PageHeader, QueryState, StatusBadge } from '../components/common';
 import { DocumentLinesTable, DocumentTotals, Party } from '../components/documents';
 import { invoiceLines } from '../lib/documents';
+import { confirmDanger } from '../lib/confirm';
 import { showError, showSuccess } from '../lib/errors';
 import { carName, formatDate, formatDateTime, formatMoney, invoiceNumber, toCents } from '../lib/format';
 
@@ -61,7 +62,7 @@ export function InvoicePage() {
                   color="red"
                   variant="light"
                   loading={voidInvoice.isPending}
-                  onClick={() => window.confirm(t('invoice.confirmVoid')) && voidInvoice.mutate()}
+                  onClick={() => confirmDanger({ message: t('invoice.confirmVoid'), confirmLabel: t('invoice.void'), onConfirm: () => voidInvoice.mutate() })}
                 >
                   {t('invoice.void')}
                 </Button>

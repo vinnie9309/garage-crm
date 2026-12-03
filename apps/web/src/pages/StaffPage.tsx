@@ -1,12 +1,13 @@
-import { ActionIcon, Badge, Button, Modal, PasswordInput, Select, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Badge, Button, Group, Modal, PasswordInput, Select, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
 import { IconPencil } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api/client';
 import type { Role, User } from '../api/types';
-import { AddButton, Form, PageHeader, QueryState } from '../components/common';
+import { AddButton, Form, PageHeader, QueryState, RemoveButton } from '../components/common';
 import { TableCard } from '../components/tables';
+import { confirmDanger } from '../lib/confirm';
 import { showError, showSuccess } from '../lib/errors';
 import { useFields } from '../lib/useFields';
 import { useUser } from '../stores/auth';
@@ -19,6 +20,8 @@ export function StaffPage() {
   const me = useUser();
   const [editing, setEditing] = useState<User | 'new' | null>(null);
   const { data, isLoading, error } = useQuery({ queryKey: ['users'], queryFn: () => api.get<User[]>('/users') });
+  const staff = data?.filter((u) => !u.deleted); // deleted people stay in the data only for old records' names
+  const remove = useDeleteStaff();
 
   return (
     <>
@@ -37,7 +40,7 @@ export function StaffPage() {
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {data?.map((u) => (
+            {staff?.map((u) => (
               <Table.Tr key={u.id} c={u.active ? undefined : 'dimmed'}>
                 <Table.Td fw={500}>
                   {u.fullName} {u.id === me.id && <Text span c="dimmed" size="sm">{t('staff.you')}</Text>}
@@ -49,10 +52,25 @@ export function StaffPage() {
                     {u.active ? t('staff.active') : t('staff.inactive')}
                   </Badge>
                 </Table.Td>
-                <Table.Td w={40}>
-                  <ActionIcon variant="subtle" onClick={() => setEditing(u)} aria-label={t('common.edit')}>
-                    <IconPencil size={16} />
-                  </ActionIcon>
+                <Table.Td w={80}>
+                  <Group gap={4} wrap="nowrap" justify="flex-end">
+                    <ActionIcon variant="subtle" onClick={() => setEditing(u)} aria-label={t('common.edit')}>
+                      <IconPencil size={16} />
+                    </ActionIcon>
+                    {u.id !== me.id && (
+                      <RemoveButton
+                        label={t('staff.delete')}
+                        loading={remove.isPending && remove.variables === u.id}
+                        onClick={() =>
+                          confirmDanger({
+                            message: t('staff.confirmDelete', { name: u.fullName }),
+                            confirmLabel: t('staff.delete'),
+                            onConfirm: () => remove.mutate(u.id),
+                          })
+                        }
+                      />
+                    )}
+                  </Group>
                 </Table.Td>
               </Table.Tr>
             ))}
@@ -63,6 +81,20 @@ export function StaffPage() {
       {editing && editing !== 'new' && <EditStaffModal user={editing} isMe={editing.id === me.id} onClose={() => setEditing(null)} />}
     </>
   );
+}
+
+/** Deletes a person: they can't sign in and leave the list; their name stays on past work. */
+function useDeleteStaff() {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/users/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      showSuccess(t('staff.deleted'));
+    },
+    onError: showError,
+  });
 }
 
 function useRoleOptions() {

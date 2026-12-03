@@ -2,17 +2,22 @@ import { Badge, Table, Tabs, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { WorkOrderStatus } from '../api/types';
+import type { WorkOrderListItem, WorkOrderStatus } from '../api/types';
 import { AddButton, PageHeader, QueryState, SearchInput, StatusBadge } from '../components/common';
 import { NewWorkOrderModal } from '../components/forms';
-import { LinkRow, TableCard } from '../components/tables';
+import { LinkRow, SortTh, TableCard } from '../components/tables';
 import { boardRows, countLabel, totalLabel } from '../lib/board';
 import { carName, formatDate, STATUS_COLORS } from '../lib/format';
+import { type SortColumn, time, useSortedRows } from '../lib/sort';
 import { useWorkOrdersByStatus } from '../lib/useWorkOrders';
 import { useCan } from '../stores/auth';
 
 /** The open stages of a job, in order. Invoiced and cancelled jobs leave this page. */
 const OPEN: WorkOrderStatus[] = ['draft', 'approved', 'in_progress', 'waiting', 'done'];
+
+const SORTS = {
+  opened: { type: 'date', value: (wo) => time(wo.openedAt) },
+} satisfies Record<string, SortColumn<WorkOrderListItem>>;
 
 /**
  * Current jobs: every open work order in one table, with a tab per status, so
@@ -26,7 +31,7 @@ export function BoardPage() {
   const [tab, setTab] = useState<'all' | WorkOrderStatus>('all');
   const [search, setSearch] = useState('');
   const { pages, isLoading, error } = useWorkOrdersByStatus(OPEN);
-  const rows = boardRows(pages, tab === 'all' ? OPEN : [tab], search);
+  const { rows, ...sorting } = useSortedRows(boardRows(pages, tab === 'all' ? OPEN : [tab], search), SORTS);
 
   return (
     <>
@@ -55,7 +60,7 @@ export function BoardPage() {
               <Table.Th>{t('fields.vehicle')}</Table.Th>
               <Table.Th>{t('board.complaintCol')}</Table.Th>
               <Table.Th>{t('fields.status')}</Table.Th>
-              <Table.Th>{t('board.opened')}</Table.Th>
+              <SortTh column="opened" {...sorting}>{t('board.opened')}</SortTh>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -66,7 +71,7 @@ export function BoardPage() {
                 <Table.Td>{carName(wo.vehicle)}</Table.Td>
                 <Table.Td w="100%" maw={0}>{/* takes the leftover width; long complaints end in … */}
                   <Text size="sm" truncate>{wo.complaint}</Text>
-                  {wo.waitingReason && <Text size="xs" c="yellow.8" truncate>{t('workOrder.waitingNote', { reason: wo.waitingReason })}</Text>}
+                  {wo.waitingReason && <Text size="xs" c="var(--mantine-color-yellow-text)" truncate>{t('workOrder.waitingNote', { reason: wo.waitingReason })}</Text>}
                 </Table.Td>
                 <Table.Td>
                   <StatusBadge kind="workOrder" status={wo.status} />

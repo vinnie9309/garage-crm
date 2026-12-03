@@ -7,8 +7,9 @@ import { api } from '../api/client';
 import type { VehicleDetail, VehicleHistoryItem } from '../api/types';
 import { AddButton, EditButton, Field, InfoField, PageHeader, QueryState, StatusBadge } from '../components/common';
 import { NewWorkOrderModal, VehicleFormModal } from '../components/forms';
-import { LinkRow, ScrollTable, TextCell } from '../components/tables';
+import { LinkRow, ScrollTable, SortTh, TextCell } from '../components/tables';
 import { carLabel, formatDate, formatKm } from '../lib/format';
+import { type SortColumn, time, useSortedRows } from '../lib/sort';
 import { useCan } from '../stores/auth';
 
 export function VehiclePage() {
@@ -60,6 +61,10 @@ export function VehiclePage() {
   );
 }
 
+const HISTORY_SORTS = {
+  opened: { type: 'date', value: (wo) => time(wo.openedAt) },
+} satisfies Record<string, SortColumn<VehicleHistoryItem>>;
+
 /** The car's past and present work orders, newest first. */
 function History({ vehicleId }: { vehicleId: string }) {
   const { t } = useTranslation();
@@ -67,6 +72,7 @@ function History({ vehicleId }: { vehicleId: string }) {
     queryKey: ['vehicle', vehicleId, 'history'],
     queryFn: () => api.get<VehicleHistoryItem[]>(`/vehicles/${vehicleId}/history`),
   });
+  const { rows, ...sorting } = useSortedRows(history.data, HISTORY_SORTS);
   return (
     <Card withBorder>
       <Title order={5} mb="sm">{t('vehicle.history')}</Title>
@@ -75,14 +81,14 @@ function History({ vehicleId }: { vehicleId: string }) {
           <Table.Thead>
             <Table.Tr>
               <Table.Th>#</Table.Th>
-              <Table.Th>{t('vehicle.opened')}</Table.Th>
+              <SortTh column="opened" {...sorting}>{t('vehicle.opened')}</SortTh>
               <Table.Th>{t('vehicle.complaint')}</Table.Th>
               <Table.Th ta="right">{t('fields.mileage')}</Table.Th>
               <Table.Th>{t('fields.status')}</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {history.data?.map((wo) => (
+            {rows.map((wo) => (
               <LinkRow key={wo.id} to={`/work-orders/${wo.id}`}>
                 <Table.Td>{wo.number}</Table.Td>
                 <Table.Td>{formatDate(wo.openedAt)}</Table.Td>

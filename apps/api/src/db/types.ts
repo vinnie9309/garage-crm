@@ -208,6 +208,7 @@ export interface Suppliers {
 export interface Users {
   active: Generated<boolean>;
   created_at: Generated<Timestamp>;
+  deleted_at: Timestamp | null;
   email: string;
   full_name: string;
   id: Generated<string>;

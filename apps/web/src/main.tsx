@@ -10,9 +10,10 @@ import '@fontsource/onest/700.css';
 import '@fontsource/unbounded/600.css';
 import './print.css';
 import './inputs.css';
+import './clickable.css';
 import './i18n';
 
-import { Center, createTheme, Loader, MantineProvider, Modal, Table } from '@mantine/core';
+import { Center, Loader, MantineProvider } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
 import { Notifications } from '@mantine/notifications';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -41,21 +42,8 @@ import { VehiclePage } from './pages/VehiclePage';
 import { VehiclesPage } from './pages/VehiclesPage';
 import { WorkOrderPage } from './pages/workOrder/WorkOrderPage';
 import { initAuth, useAuthStore } from './stores/auth';
-
-// Subtle corners everywhere: 2–5px. Badges and pills use 'xl', so they stay at 5px too.
-const theme = createTheme({
-  primaryColor: 'indigo',
-  defaultRadius: 'sm',
-  radius: { xs: '2px', sm: '3px', md: '4px', lg: '5px', xl: '5px' },
-  fontFamily: 'Onest, system-ui, sans-serif',
-  headings: { fontFamily: 'Onest, system-ui, sans-serif' },
-  components: {
-    Modal: Modal.extend({ defaultProps: { centered: true } }), // in the middle of the screen, not near the top
-    // Table cells stay on one line, and a table too wide for the screen scrolls sideways.
-    // Free text (a job, a part, a complaint) goes in a TextCell, which wraps between words.
-    Table: Table.extend({ styles: { th: { whiteSpace: 'nowrap' }, td: { whiteSpace: 'nowrap' } } }),
-  },
-});
+import { cssVariablesResolver, printInLight, theme } from './theme';
+import { ModalsProvider } from '@mantine/modals';
 
 /** Shows the page only to logged-in users; sends everyone else to /login. */
 function RequireAuth() {
@@ -109,16 +97,20 @@ function App() {
 
 initSentry(); // first, so it sees everything that follows
 void initAuth();
+printInLight();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <MantineProvider theme={theme}>
+    {/* Light or dark follows the device until the user picks one in the header. */}
+    <MantineProvider theme={theme} defaultColorScheme="auto" cssVariablesResolver={cssVariablesResolver}>
       <Notifications position="top-right" />
-      <QueryClientProvider client={queryClient}>
-        <CrashBoundary>
-          <App />
-        </CrashBoundary>
-      </QueryClientProvider>
+      <ModalsProvider>
+        <QueryClientProvider client={queryClient}>
+          <CrashBoundary>
+            <App />
+          </CrashBoundary>
+        </QueryClientProvider>
+      </ModalsProvider>
     </MantineProvider>
   </StrictMode>,
 );
