@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { DEMO_MAX_SHOPS } from '../src/modules/auth/demo.service';
+import { DemoService } from '../src/modules/auth/demo.service';
 import { api, bearer, createTestApp, ownerQuery, registerShop } from './helpers';
 
 const SHOP_TABLES = [
@@ -79,14 +79,33 @@ describe('private demo shops', () => {
     expect(await shopExists(active.shopId)).toBe(true);
   });
 
-  it(`never keeps more than ${DEMO_MAX_SHOPS} demo shops, dropping the oldest`, async () => {
-    const first = await startDemo();
-    for (let i = 0; i < DEMO_MAX_SHOPS; i++) await startDemo();
+  it('over the cap, drops the demo shops used least recently, not the oldest', async () => {
+    const a = await startDemo();
+    const b = await startDemo();
+    const c = await startDemo();
+    // Every demo shop was last used 20 minutes ago (not idle yet), except a just now and c a minute ago.
+    await ownerQuery(`UPDATE refresh_tokens SET created_at = now() - interval '20 minutes' WHERE shop_id IN (SELECT id FROM shops WHERE is_demo)`);
+    await ownerQuery(`UPDATE refresh_tokens SET created_at = now() WHERE shop_id = $1`, [a.shopId]);
+    await ownerQuery(`UPDATE refresh_tokens SET created_at = now() - interval '1 minute' WHERE shop_id = $1`, [c.shopId]);
 
+    await app.get(DemoService).prune(2);
+    expect([await shopExists(a.shopId), await shopExists(b.shopId), await shopExists(c.shopId)]).toEqual([true, false, true]);
     const [{ n }] = await ownerQuery<{ n: number }>('SELECT count(*)::int AS n FROM shops WHERE is_demo');
-    expect(n).toBe(DEMO_MAX_SHOPS);
-    expect(await shopExists(first.shopId)).toBe(false);
-  }, 120_000);
+    expect(n).toBe(2);
+  });
+
+  it('runs the cleanup timer only while demo shops exist', async () => {
+    const demo = app.get(DemoService);
+    await startDemo();
+    expect(demo.cleaning).toBe(true);
+
+    await ownerQuery('SELECT purge_demo_shop(id) FROM shops WHERE is_demo');
+    await demo.cleanup();
+    expect(demo.cleaning).toBe(false);
+
+    await startDemo();
+    expect(demo.cleaning).toBe(true);
+  });
 
   it('only lets the app delete demo shops, and only through the narrow functions', async () => {
     const shop = await registerShop(app);
