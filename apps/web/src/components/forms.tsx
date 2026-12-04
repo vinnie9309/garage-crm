@@ -1,16 +1,17 @@
-import { Anchor, Button, Group, Modal, SegmentedControl, Stack } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { Anchor, Button, Divider, Group, Modal, SegmentedControl, Stack } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
-import type { Customer, Vehicle, WorkOrder } from '../api/types';
+import type { Customer, Vehicle, VehicleDetail, WorkOrder } from '../api/types';
 import { NumberInput, TextInput, Textarea } from './inputs';
 import { showError, showSuccess } from '../lib/errors';
+import { formatKm } from '../lib/format';
+import { emptyIntake, intakeBody, intakeFromVehicle, type SavedOwner } from '../lib/intake';
 import { useFields } from '../lib/useFields';
 import { Form } from './common';
-import { CustomerPicker, VehiclePicker } from './pickers';
+import { CustomerNameInput, CustomerPicker, VehiclePicker } from './pickers';
 
 /** Creates a customer, or edits one when `customer` is given. */
 export function CustomerFormModal({ opened, onClose, customer, onSaved }: {
@@ -193,30 +194,36 @@ export function VehicleFormModal({ opened, onClose, customerId: presetCustomerId
   );
 }
 
-/** Opens a draft work order for a vehicle, then goes to it. */
-export function NewWorkOrderModal({ opened, onClose, vehicleId: presetVehicleId }: {
+/**
+ * Opens a work order in one step, with its car and owner. Searching finds a saved
+ * car and fills in the form; what is changed there is saved to the car and its
+ * owner. With nothing found, the same fields add a new car and customer.
+ */
+export function NewWorkOrderModal({ opened, onClose, vehicle: presetVehicle }: {
   opened: boolean;
   onClose: () => void;
-  vehicleId?: string;
+  /** Opened from a car's page: the form starts from that car. */
+  vehicle?: VehicleDetail;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [vehicleId, setVehicleId] = useState<string | null>(presetVehicleId ?? null);
-  const [addedVehicle, setAddedVehicle] = useState<Vehicle>();
-  const [vehicleFormOpen, vehicleForm] = useDisclosure();
-  const [complaint, setComplaint] = useState('');
+  const [picked, setPicked] = useState(presetVehicle);
+  const [owner, setOwner] = useState<SavedOwner | null>(presetVehicle?.customer ?? null);
+  const { values: form, setValues, bind } = useFields(() => (presetVehicle ? intakeFromVehicle(presetVehicle) : emptyIntake()));
   const [mileage, setMileage] = useState<number | string>('');
 
+  async function pickVehicle(id: string | null) {
+    const v = id ? await queryClient.fetchQuery({ queryKey: ['vehicle', id], queryFn: () => api.get<VehicleDetail>(`/vehicles/${id}`) }) : undefined;
+    setPicked(v);
+    setOwner(v?.customer ?? null);
+    setValues((f) => (v ? intakeFromVehicle(v, f.complaint) : emptyIntake(f.complaint)));
+  }
+
   const create = useMutation({
-    mutationFn: () =>
-      api.post<WorkOrder>('/work-orders', {
-        vehicleId,
-        complaint,
-        mileageInKm: mileage === '' ? null : Number(mileage),
-      }),
+    mutationFn: () => api.post<WorkOrder>('/work-orders/intake', intakeBody(form, mileage, picked?.id, owner)),
     onSuccess: (wo) => {
-      queryClient.invalidateQueries({ queryKey: ['work-orders'] });
+      for (const key of ['work-orders', '/vehicles', 'vehicle', '/customers', 'customer']) queryClient.invalidateQueries({ queryKey: [key] });
       onClose();
       navigate(`/work-orders/${wo.id}`);
     },
@@ -227,30 +234,48 @@ export function NewWorkOrderModal({ opened, onClose, vehicleId: presetVehicleId 
     <Modal opened={opened} onClose={onClose} title={t('board.newWorkOrder')}>
       <Form onSubmit={() => create.mutate()}>
         <Stack>
-          {!presetVehicleId && (
-            <>
-              <VehiclePicker value={vehicleId} onChange={setVehicleId} selected={addedVehicle} required />
-              <Anchor component="button" type="button" size="sm" ta="left" mt={-8} onClick={vehicleForm.open}>
-                {t('board.newVehicle')}
-              </Anchor>
-            </>
+          {!presetVehicle && (
+            <VehiclePicker label={t('board.findVehicle')} selectFirstOptionOnChange value={picked?.id ?? null} onChange={(id) => pickVehicle(id).catch(showError)} selected={picked} />
           )}
-          <Textarea label={t('board.complaint')} placeholder={t('board.complaintPlaceholder')} autosize minRows={3} value={complaint} onChange={(e) => setComplaint(e.currentTarget.value)} />
-          <NumberInput label={t('fields.mileageKm')} min={0} thousandSeparator=" " value={mileage} onChange={setMileage} />
-          <Button type="submit" loading={create.isPending} disabled={!vehicleId}>
+          <Divider label={t('fields.vehicle')} labelPosition="left" />
+          <Group grow align="flex-start">
+            <TextInput label={t('fields.plate')} {...bind('plate')} />
+            <NumberInput
+              label={t('fields.mileageKm')}
+              min={0}
+              hideControls
+              thousandSeparator=" "
+              placeholder={picked?.mileageKm ? t('board.lastMileage', { km: formatKm(picked.mileageKm) }) : undefined}
+              value={mileage}
+              onChange={setMileage}
+            />
+          </Group>
+          <Group grow align="flex-start">
+            <TextInput label={t('fields.make')} required {...bind('make')} />
+            <TextInput label={t('fields.model')} {...bind('model')} />
+          </Group>
+          <Divider label={t('vehicle.owner')} labelPosition="left" />
+          <Group grow align="flex-start">
+            <CustomerNameInput
+              label={t('fields.name')}
+              placeholder={t('board.ownerPlaceholder')}
+              required
+              value={form.ownerName}
+              onChange={(ownerName) => setValues((f) => ({ ...f, ownerName }))}
+              onPick={(c) => {
+                setOwner(c);
+                setValues((f) => ({ ...f, phone: c.phone ?? '' }));
+              }}
+            />
+            <TextInput label={t('fields.phone')} {...bind('phone')} />
+          </Group>
+          <Divider label={t('board.repair')} labelPosition="left" />
+          <Textarea label={t('board.complaint')} placeholder={t('board.complaintPlaceholder')} autosize minRows={2} {...bind('complaint')} />
+          <Button type="submit" loading={create.isPending}>
             {t('board.open')}
           </Button>
         </Stack>
       </Form>
-      <VehicleFormModal
-        key={String(vehicleFormOpen)}
-        opened={vehicleFormOpen}
-        onClose={vehicleForm.close}
-        onSaved={(v) => {
-          setAddedVehicle(v);
-          setVehicleId(v.id);
-        }}
-      />
     </Modal>
   );
 }

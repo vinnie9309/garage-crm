@@ -54,7 +54,7 @@ export function VehiclePage() {
             </Grid.Col>
           </Grid>
           <VehicleFormModal key={`edit-${v.updatedAt}-${editOpen}`} opened={editOpen} onClose={editModal.close} customerId={v.customerId} vehicle={v} />
-          <NewWorkOrderModal key={`wo-${orderOpen}`} opened={orderOpen} onClose={orderModal.close} vehicleId={v.id} />
+          <NewWorkOrderModal key={`wo-${v.updatedAt}-${orderOpen}`} opened={orderOpen} onClose={orderModal.close} vehicle={v} />
         </>
       )}
     </QueryState>
