@@ -38,7 +38,7 @@ export class ApiError extends Error {
   }
 }
 
-interface Tokens {
+export interface Tokens {
   accessToken: string;
   refreshToken: string;
 }

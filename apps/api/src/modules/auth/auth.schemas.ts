@@ -16,6 +16,8 @@ export const RegisterShopSchema = z.object({
   password: newPassword,
   /** The owner ticked "I accept" for the terms and the data processing agreement. */
   acceptTerms: z.literal(true, 'the terms must be accepted'),
+  /** Hidden in the form, so only bots fill it in; such sign-ups are quietly dropped. */
+  website: z.string().max(500).optional(),
 });
 export type RegisterShopInput = z.output<typeof RegisterShopSchema>;
 

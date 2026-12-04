@@ -8,6 +8,7 @@ import { CONFIG, type Config, ConfigModule } from './config';
 import { DatabaseModule } from './db/database.module';
 import { HealthController } from './health.controller';
 import { AuthGuard, RolesGuard } from './modules/auth/auth.guards';
+import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AppointmentsModule } from './modules/appointments/appointments.module';
 import { CustomersModule } from './modules/customers/customers.module';
@@ -27,9 +28,14 @@ import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
     DatabaseModule,
     ThrottlerModule.forRootAsync({
       inject: [CONFIG],
-      useFactory: (config: Config) => [{ ttl: 60_000, limit: config.AUTH_RATE_LIMIT_PER_MINUTE }],
+      useFactory: (config: Config) => [
+        { name: 'default', ttl: 60_000, limit: config.AUTH_RATE_LIMIT_PER_MINUTE },
+        // Only shop registration counts against this one (see AuthController).
+        { name: 'signup', ttl: 3_600_000, limit: config.SIGNUP_LIMIT_PER_HOUR },
+      ],
     }),
     AuthModule,
+    AdminModule,
     UsersModule,
     CustomersModule,
     VehiclesModule,

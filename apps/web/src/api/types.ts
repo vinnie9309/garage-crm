@@ -23,6 +23,18 @@ export interface User {
   /** Deleted people stay in the list only so past work can show their names. */
   deleted: boolean;
   createdAt: string;
+  /** The operator of CaRM (ADMIN_EMAILS on the API): approves new shops. */
+  isAdmin?: boolean;
+}
+
+/** A shop that signed up and waits for the operator's approval. */
+export interface PendingSignup {
+  shopId: string;
+  shopName: string;
+  vatNumber: string | null;
+  ownerName: string;
+  ownerEmail: string;
+  createdAt: string;
 }
 
 export interface Customer {

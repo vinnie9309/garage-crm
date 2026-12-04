@@ -23,6 +23,7 @@ describe('auth', () => {
       active: true,
       deleted: false,
       createdAt: expect.any(String),
+      isAdmin: false,
     });
   });
 

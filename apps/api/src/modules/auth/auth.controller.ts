@@ -1,8 +1,10 @@
-import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Post, UseGuards } from '@nestjs/common';
 import { SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { z } from 'zod';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
+import { CONFIG, type Config } from '../../config';
 import { UsersService } from '../users/users.service';
+import { isAdminEmail } from './admins';
 import { type AuthUser, CurrentUser, Public } from './auth-user';
 import { LoginSchema, RefreshTokenSchema, RegisterShopSchema } from './auth.schemas';
 import { AuthService } from './auth.service';
@@ -18,8 +20,10 @@ const REFRESH_LIMIT_PER_MINUTE = 120;
 /** Rate-limited per client IP (AUTH_RATE_LIMIT_PER_MINUTE per route) against password guessing. */
 @Controller('auth')
 @UseGuards(ThrottlerGuard)
+@SkipThrottle({ signup: true }) // the hourly sign-up limit is for registerShop only
 export class AuthController {
   constructor(
+    @Inject(CONFIG) private readonly config: Config,
     private readonly auth: AuthService,
     private readonly demo: DemoService,
     private readonly users: UsersService,
@@ -27,6 +31,7 @@ export class AuthController {
 
   @Public()
   @Post('register-shop')
+  @SkipThrottle({ signup: false })
   registerShop(@Body(new ZodValidationPipe(RegisterShopSchema)) body: z.output<typeof RegisterShopSchema>) {
     return this.auth.registerShop(body);
   }
@@ -62,7 +67,8 @@ export class AuthController {
 
   @Get('me')
   @SkipThrottle()
-  me(@CurrentUser() user: AuthUser) {
-    return this.users.get(user.userId);
+  async me(@CurrentUser() user: AuthUser) {
+    const me = await this.users.get(user.userId);
+    return { ...me, isAdmin: isAdminEmail(this.config, me.email) };
   }
 }

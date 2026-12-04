@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { api, clearTokens, onSessionEnded, refreshSession, setTokens, storedRefreshToken } from '../api/client';
+import { api, clearTokens, onSessionEnded, refreshSession, setTokens, storedRefreshToken, type Tokens } from '../api/client';
 import type { Role, User } from '../api/types';
 import { queryClient } from '../lib/queryClient';
 import { identify } from '../lib/sentry';
@@ -11,6 +11,8 @@ export interface RegisterShopInput {
   email: string;
   password: string;
   acceptTerms: boolean;
+  /** The hidden field only bots fill in. */
+  website: string;
 }
 
 interface AuthState {
@@ -49,10 +51,16 @@ export async function login(email: string, password: string) {
   await loadMe();
 }
 
-/** Creates a new shop with this user as its owner, then logs them in. */
-export async function registerShop(input: RegisterShopInput) {
-  setTokens(await api.post('/auth/register-shop', input));
+/**
+ * Creates a new shop with this user as its owner. It usually waits for the
+ * operator's approval ('pending'); the operator's own is logged in at once.
+ */
+export async function registerShop(input: RegisterShopInput): Promise<'pending' | 'loggedIn'> {
+  const res = await api.post<Tokens | { pending: true }>('/auth/register-shop', input);
+  if ('pending' in res) return 'pending';
+  setTokens(res);
   await loadMe();
+  return 'loggedIn';
 }
 
 /** Logs in to a fresh private demo shop; it is deleted on logout or when left idle. */

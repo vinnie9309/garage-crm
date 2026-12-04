@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, HttpException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Kysely, sql, type Transaction } from 'kysely';
 import { isUniqueViolation } from '../../common/pg-errors';
+import { CONFIG, type Config } from '../../config';
 import { KYSELY } from '../../db/database';
 import { TenantDb } from '../../db/tenant-db';
 import type { DB, UserRole } from '../../db/types';
+import { isAdminEmail } from './admins';
 import type { AuthUser } from './auth-user';
 import { type RegisterShopInput, TERMS_VERSION } from './auth.schemas';
 import { getDummyHash, hashPassword, verifyPassword } from './passwords';
@@ -16,16 +18,30 @@ export interface TokenPair {
   expiresIn: number;
 }
 
+/** A sign-up that waits for the operator's approval: no tokens until then. */
+export interface PendingSignup {
+  pending: true;
+}
+
 @Injectable()
 export class AuthService {
   constructor(
     @Inject(KYSELY) private readonly db: Kysely<DB>,
+    @Inject(CONFIG) private readonly config: Config,
     private readonly tenantDb: TenantDb,
     private readonly tokens: TokenService,
   ) {}
 
-  /** Creates a shop and its owner in one transaction, and logs the owner in. */
-  async registerShop(input: RegisterShopInput): Promise<TokenPair> {
+  /**
+   * Creates a shop and its owner in one transaction. The shop then waits for the
+   * operator's approval, except the operator's own, which is logged in at once.
+   */
+  async registerShop(input: RegisterShopInput): Promise<TokenPair | PendingSignup> {
+    // A bot filled in the hidden field: look like a normal sign-up, store nothing.
+    if (input.website) return { pending: true };
+
+    const approved = isAdminEmail(this.config, input.email);
+    if (!approved) await this.checkRoomForSignups();
     const user: AuthUser = { userId: randomUUID(), shopId: randomUUID(), role: 'owner' };
     const passwordHash = await hashPassword(input.password);
 
@@ -39,6 +55,7 @@ export class AuthService {
           default_labor_rate_cents: input.laborRateCents,
           terms_accepted_at: new Date(),
           terms_version: TERMS_VERSION,
+          approved_at: approved ? new Date() : null,
         })
         .execute();
       try {
@@ -57,8 +74,16 @@ export class AuthService {
         if (isUniqueViolation(err, 'users_email_key')) throw new ConflictException('Email is already registered');
         throw err;
       }
-      return this.issueTokens(trx, user);
+      return approved ? this.issueTokens(trx, user) : { pending: true as const };
     });
+  }
+
+  /** Turns sign-ups away while too many already wait, so a flood can't pile up unseen. */
+  private async checkRoomForSignups() {
+    const { rows } = await sql<{ count: number }>`SELECT pending_signup_count() AS count`.execute(this.db);
+    if (rows[0].count >= this.config.MAX_PENDING_SIGNUPS) {
+      throw new HttpException({ code: 'SIGNUPS_PAUSED', message: 'Too many sign-ups are waiting for approval; try again later' }, 503);
+    }
   }
 
   async login(email: string, password: string): Promise<TokenPair> {
@@ -76,7 +101,12 @@ export class AuthService {
     if (!found || !valid || !found.active) throw new UnauthorizedException('Invalid email or password');
 
     const user: AuthUser = { userId: found.id, shopId: found.shop_id, role: found.role };
-    return this.tenantDb.run(user, (trx) => this.issueTokens(trx, user));
+    return this.tenantDb.run(user, async (trx) => {
+      // Told only after the right password, so it reveals nothing to a guesser.
+      const shop = await trx.selectFrom('shops').select('approved_at').where('id', '=', user.shopId).executeTakeFirstOrThrow();
+      if (!shop.approved_at) throw new ForbiddenException({ code: 'PENDING_APPROVAL', message: 'This shop is waiting for approval' });
+      return this.issueTokens(trx, user);
+    });
   }
 
   /**
