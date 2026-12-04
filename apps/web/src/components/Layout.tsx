@@ -1,6 +1,7 @@
 import { AppShell, Badge, Burger, Button, Group, Modal, NavLink, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
+  IconBuildingStore,
   IconCalendar,
   IconCar,
   IconChartBar,
@@ -23,7 +24,7 @@ import { promptInstall, useInstallStore } from '../stores/install';
 import { ColorSchemeToggle, LanguageSwitch, Wordmark } from './common';
 import { CrashBoundary } from './CrashBoundary';
 
-const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'customers' | 'partOrders' | 'parts' | 'invoices' | 'reports' | 'staff' | 'signups'; icon: typeof IconCar; roles?: Role[]; adminOnly?: boolean }[] = [
+const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'customers' | 'partOrders' | 'parts' | 'invoices' | 'reports' | 'staff' | 'signups' | 'shops'; icon: typeof IconCar; roles?: Role[]; adminOnly?: boolean }[] = [
   { to: '/', label: 'board', icon: IconLayoutKanban },
   { to: '/appointments', label: 'appointments', icon: IconCalendar },
   { to: '/vehicles', label: 'vehicles', icon: IconCar },
@@ -34,6 +35,7 @@ const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'custome
   { to: '/reports', label: 'reports', icon: IconChartBar, roles: ['owner', 'advisor'] },
   { to: '/staff', label: 'staff', icon: IconUserCog, roles: ['owner'] },
   { to: '/signups', label: 'signups', icon: IconUserCheck, adminOnly: true },
+  { to: '/shops', label: 'shops', icon: IconBuildingStore, adminOnly: true },
 ];
 
 /** The frame around every logged-in page: header, side navigation, and the page itself. */
@@ -73,7 +75,7 @@ export function Layout() {
             to={item.to}
             label={t(`nav.${item.label}`)}
             leftSection={<item.icon size={18} />}
-            rightSection={item.adminOnly && <SignupCount />}
+            rightSection={item.to === '/signups' && <SignupCount />}
             active={item.to === '/' ? pathname === '/' || pathname.startsWith('/work-orders') : pathname.startsWith(item.to)}
             onClick={close}
           />

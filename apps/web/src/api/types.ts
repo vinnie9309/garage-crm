@@ -27,6 +27,23 @@ export interface User {
   isAdmin?: boolean;
 }
 
+/** An approved shop as the operator sees it: usage counts only, never the shop's own data. */
+export interface AdminShop {
+  shopId: string;
+  shopName: string;
+  vatNumber: string | null;
+  ownerName: string | null;
+  ownerEmail: string | null;
+  createdAt: string;
+  suspended: boolean;
+  /** The last login or session refresh by anyone in the shop; null if nobody has logged in. */
+  lastActive: string | null;
+  people: number;
+  workOrders30d: number;
+  /** The operator's own shop, which can't be suspended. */
+  own: boolean;
+}
+
 /** A shop that signed up and waits for the operator's approval. */
 export interface PendingSignup {
   shopId: string;
