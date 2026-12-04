@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Page, WorkOrderListItem } from '../api/types';
-import { boardRows, countLabel, matchesSearch, totalLabel } from './board';
+import { boardRows, countLabel, matchesSearch, noJobs, totalLabel } from './board';
 
 const job = (number: number, over: Partial<WorkOrderListItem> = {}) =>
   ({ id: `wo-${number}`, number, complaint: 'Brakes squeak', vehicle: { id: 'v', plate: 'CA1234AB', make: 'Opel', model: 'Astra' }, ...over }) as WorkOrderListItem;
@@ -40,5 +40,13 @@ describe('tab labels', () => {
   it('totals only once every status has loaded', () => {
     expect(totalLabel({ draft: page([job(1)]) }, ['draft', 'done'])).toBe('…');
     expect(totalLabel({ draft: page([job(1)]), done: page([job(2), job(3)]) }, ['draft', 'done'])).toBe('3');
+  });
+});
+
+describe('noJobs', () => {
+  it('is true only when every status has loaded empty', () => {
+    expect(noJobs({ draft: page([]), done: page([]) }, ['draft', 'done'])).toBe(true);
+    expect(noJobs({ draft: page([]), done: page([job(1)]) }, ['draft', 'done'])).toBe(false);
+    expect(noJobs({ draft: page([]) }, ['draft', 'done'])).toBe(false);
   });
 });

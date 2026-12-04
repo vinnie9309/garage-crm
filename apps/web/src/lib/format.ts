@@ -31,9 +31,12 @@ export const formatKm = (km: number | null) => (km === null ? '—' : `${fmt().n
 /** Euros typed by a person (e.g. 45.5) → integer cents, as the API expects. */
 export const toCents = (euros: number) => Math.round(euros * 100);
 
-/** Badge colours per status. The labels are translated: `status.<kind>.<status>` in i18n. */
+/**
+ * Colours per status, for badges, tab counters and the board's row edges. The
+ * labels are translated: `status.<kind>.<status>` in i18n.
+ */
 export const STATUS_COLORS = {
-  workOrder: { draft: 'gray', in_progress: 'orange', waiting: 'yellow', done: 'green', invoiced: 'teal', cancelled: 'red' },
+  workOrder: { draft: 'orange', in_progress: 'blue', waiting: 'gray', done: 'green', invoiced: 'teal', cancelled: 'red' },
   invoice: { issued: 'orange', paid: 'green', void: 'gray' },
   appointment: { booked: 'blue', done: 'green', cancelled: 'gray' },
   partOrder: { needed: 'yellow', ordered: 'blue', received: 'green' },

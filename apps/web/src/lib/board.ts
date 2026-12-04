@@ -18,6 +18,11 @@ export function boardRows(pages: Pages, statuses: WorkOrderStatus[], search: str
     .sort((a, b) => b.number - a.number);
 }
 
+/** True once every status has loaded and none has a job: the shop has no open work orders. */
+export function noJobs(pages: Pages, statuses: WorkOrderStatus[]) {
+  return statuses.every((s) => pages[s]?.items.length === 0);
+}
+
 /** A tab's count: "…" while loading, and "100+" when there are more than one page holds. */
 export function countLabel(page: Page<unknown> | undefined) {
   if (!page) return '…';

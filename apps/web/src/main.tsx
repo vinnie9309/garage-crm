@@ -11,6 +11,7 @@ import '@fontsource/unbounded/600.css';
 import './print.css';
 import './inputs.css';
 import './clickable.css';
+import './plate.css';
 import './i18n';
 
 import { Center, Loader, MantineProvider } from '@mantine/core';
