@@ -1,5 +1,6 @@
 import {
   Autocomplete as MantineAutocomplete,
+  Checkbox as MantineCheckbox,
   NumberInput as MantineNumberInput,
   PasswordInput as MantinePasswordInput,
   Select as MantineSelect,
@@ -32,6 +33,7 @@ interface FieldProps {
 }
 
 export const TextInput = withFieldError(MantineTextInput);
+export const Checkbox = withFieldError(MantineCheckbox);
 export const PasswordInput = withFieldError(MantinePasswordInput);
 export const Textarea = withFieldError(MantineTextarea);
 export const NumberInput = withFieldError(MantineNumberInput);

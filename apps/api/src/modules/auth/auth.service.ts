@@ -6,7 +6,7 @@ import { KYSELY } from '../../db/database';
 import { TenantDb } from '../../db/tenant-db';
 import type { DB, UserRole } from '../../db/types';
 import type { AuthUser } from './auth-user';
-import type { RegisterShopInput } from './auth.schemas';
+import { type RegisterShopInput, TERMS_VERSION } from './auth.schemas';
 import { getDummyHash, hashPassword, verifyPassword } from './passwords';
 import { ACCESS_TOKEN_TTL_SECONDS, hashRefreshToken, TokenService } from './token.service';
 
@@ -37,6 +37,8 @@ export class AuthService {
           name: input.shopName,
           vat_number: input.vatNumber ?? null,
           default_labor_rate_cents: input.laborRateCents,
+          terms_accepted_at: new Date(),
+          terms_version: TERMS_VERSION,
         })
         .execute();
       try {

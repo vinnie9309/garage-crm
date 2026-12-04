@@ -48,7 +48,7 @@ export async function registerShop(app: NestExpressApplication, shopName = 'Test
   const email = uniqueEmail('owner');
   const res = await api(app)
     .post('/api/v1/auth/register-shop')
-    .send({ shopName, fullName: 'Shop Owner', email, password: PASSWORD })
+    .send({ shopName, fullName: 'Shop Owner', email, password: PASSWORD, acceptTerms: true })
     .expect(201);
   const me = await api(app).get('/api/v1/auth/me').set(bearer(res.body.accessToken)).expect(200);
   return { email, password: PASSWORD, ...res.body, userId: me.body.id };

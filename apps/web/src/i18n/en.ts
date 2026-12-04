@@ -35,6 +35,7 @@ export const en: typeof bg = {
   },
   form: {
     required: 'Fill in this field',
+    accept: 'Tick this to continue',
     email: 'Enter a valid email',
     tooShort: 'At least {{n}} characters',
     min: 'At least {{n}}',
@@ -95,6 +96,13 @@ export const en: typeof bg = {
     haveAccount: 'Already have an account?',
     loginLink: 'Log in',
     emailTaken: 'This email is already registered',
+    acceptTerms: 'I accept the <terms>Terms of Use</terms> and the <dpa>Data Processing Agreement</dpa>, and have read the <privacy>Privacy Policy</privacy>.',
+  },
+  legal: {
+    terms: 'Terms of use',
+    privacy: 'Privacy',
+    dpa: 'Data processing',
+    bulgarianOnly: 'These documents are available in Bulgarian only.',
   },
   fields: {
     name: 'Name',

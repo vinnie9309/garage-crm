@@ -1,11 +1,11 @@
 import { Alert, Anchor, Button, Stack, Text } from '@mantine/core';
-import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { type ReactNode, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router';
 import { ApiError } from '../api/client';
 import { AuthCard } from '../components/AuthCard';
 import { Form } from '../components/common';
-import { PasswordInput, TextInput } from '../components/inputs';
+import { Checkbox, PasswordInput, TextInput } from '../components/inputs';
 import { errorMessage } from '../lib/errors';
 import { useFields } from '../lib/useFields';
 import { registerShop, useAuthStore } from '../stores/auth';
@@ -15,6 +15,7 @@ export function RegisterPage() {
   const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const { values: form, bind } = useFields({ shopName: '', vatNumber: '', fullName: '', email: '', password: '' });
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -24,7 +25,7 @@ export function RegisterPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await registerShop({ ...form, vatNumber: form.vatNumber.trim() || undefined });
+      await registerShop({ ...form, vatNumber: form.vatNumber.trim() || undefined, acceptTerms });
     } catch (err) {
       setError(err instanceof ApiError && err.status === 409 ? t('register.emailTaken') : errorMessage(err));
     } finally {
@@ -48,6 +49,12 @@ export function RegisterPage() {
             minLength={10}
             {...bind('password')}
           />
+          <Checkbox
+            required
+            checked={acceptTerms}
+            onChange={(e) => setAcceptTerms(e.currentTarget.checked)}
+            label={<Trans i18nKey="register.acceptTerms" components={{ terms: <DocLink to="/terms" />, dpa: <DocLink to="/dpa" />, privacy: <DocLink to="/privacy" /> }} />}
+          />
           <Button type="submit" loading={submitting}>
             {t('register.submit')}
           </Button>
@@ -60,5 +67,14 @@ export function RegisterPage() {
         </Stack>
       </Form>
     </AuthCard>
+  );
+}
+
+/** Opens a legal document in a new tab, so the half-filled form stays as it is. */
+function DocLink({ to, children }: { to: string; children?: ReactNode }) {
+  return (
+    <Anchor href={to} target="_blank" rel="noopener" inherit underline="always">
+      {children}
+    </Anchor>
   );
 }
