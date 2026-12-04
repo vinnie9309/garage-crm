@@ -40,6 +40,7 @@ import { PartsPage } from './pages/PartsPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { StaffPage } from './pages/StaffPage';
+import { ShopsPage } from './pages/ShopsPage';
 import { SignupsPage } from './pages/SignupsPage';
 import { VehiclePage } from './pages/VehiclePage';
 import { VehiclesPage } from './pages/VehiclesPage';
@@ -93,6 +94,7 @@ function App() {
               <Route path="reports" element={<ReportsPage />} />
               <Route path="staff" element={<StaffPage />} />
               <Route path="signups" element={<SignupsPage />} />
+              <Route path="shops" element={<ShopsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Route>

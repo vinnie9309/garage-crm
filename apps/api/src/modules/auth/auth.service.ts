@@ -103,8 +103,9 @@ export class AuthService {
     const user: AuthUser = { userId: found.id, shopId: found.shop_id, role: found.role };
     return this.tenantDb.run(user, async (trx) => {
       // Told only after the right password, so it reveals nothing to a guesser.
-      const shop = await trx.selectFrom('shops').select('approved_at').where('id', '=', user.shopId).executeTakeFirstOrThrow();
+      const shop = await trx.selectFrom('shops').select(['approved_at', 'suspended_at']).where('id', '=', user.shopId).executeTakeFirstOrThrow();
       if (!shop.approved_at) throw new ForbiddenException({ code: 'PENDING_APPROVAL', message: 'This shop is waiting for approval' });
+      if (shop.suspended_at) throw new ForbiddenException({ code: 'SHOP_SUSPENDED', message: 'This shop has been suspended' });
       return this.issueTokens(trx, user);
     });
   }

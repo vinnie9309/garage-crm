@@ -183,6 +183,7 @@ export interface Shops {
   is_demo: Generated<boolean>;
   keeps_stock: Generated<boolean>;
   name: string;
+  suspended_at: Timestamp | null;
   terms_accepted_at: Timestamp | null;
   terms_version: string | null;
   updated_at: Generated<Timestamp>;

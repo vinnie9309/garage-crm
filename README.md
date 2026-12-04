@@ -21,7 +21,7 @@ npm install
 cp .env.example .env
 npm run migrate                  # apply all migrations (as the owner role)
 npm run db:dev-app-role          # let the restricted app role log in locally
-npm run seed                     # 2 sample shops (Bulgarian data) with a year of history
+npm run seed                     # 2 sample shops with a year of history, plus the operator admin@carm.test
 npm run start:dev                # http://localhost:3000/api/v1/health
 npm test                         # unit + integration tests (needs Docker: starts its own Postgres)
 ```

@@ -17,6 +17,23 @@ export class AdminController {
     return this.admin.approve(shopId);
   }
 
+  @Get('shops')
+  shops() {
+    return this.admin.shops();
+  }
+
+  @Post('shops/:shopId/suspend')
+  @HttpCode(204)
+  suspend(@Param('shopId', ParseUUIDPipe) shopId: string) {
+    return this.admin.suspend(shopId);
+  }
+
+  @Post('shops/:shopId/restore')
+  @HttpCode(204)
+  restore(@Param('shopId', ParseUUIDPipe) shopId: string) {
+    return this.admin.restore(shopId);
+  }
+
   @Delete('signups/:shopId')
   @HttpCode(204)
   reject(@Param('shopId', ParseUUIDPipe) shopId: string) {

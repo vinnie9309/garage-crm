@@ -44,6 +44,7 @@ export function RegisterPage() {
     <AuthCard subtitle={t('register.title')}>
       <Form onSubmit={() => void submit()}>
         <Stack>
+          <Text size="sm" c="dimmed">{t('register.intro')}</Text>
           {error && <Alert color="red" style={{ whiteSpace: 'pre-line' }}>{error}</Alert>}
           {/* Off screen and skipped by Tab: only bots fill it in, and the API drops their sign-up. */}
           <div aria-hidden style={{ position: 'absolute', left: -10_000 }}>
