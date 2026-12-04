@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { PageQuery } from '../../common/pagination';
+import { CreateCustomerSchema } from '../customers/customers.schemas';
+import { CreateVehicleSchema } from '../vehicles/vehicles.schemas';
 import { ACTIONS } from './work-order-status';
 
 /** Bulgarian standard VAT rate, in basis points (20%). */
@@ -16,6 +18,16 @@ export const CreateWorkOrderSchema = z.object({
   mileageInKm: z.number().int().min(0).max(5_000_000).nullish(),
 });
 export type CreateWorkOrderInput = z.output<typeof CreateWorkOrderSchema>;
+
+/**
+ * A new work order from one form, with its car and owner. Each is a saved
+ * record (with `id`, whose fields are updated where they differ) or a new one.
+ */
+export const IntakeSchema = CreateWorkOrderSchema.omit({ vehicleId: true }).extend({
+  owner: CreateCustomerSchema.pick({ name: true, phone: true }).extend({ id: z.uuid().optional() }),
+  vehicle: CreateVehicleSchema.pick({ plate: true, make: true, model: true }).extend({ id: z.uuid().optional() }),
+});
+export type IntakeInput = z.output<typeof IntakeSchema>;
 
 /** `version` is the one the client last saw; a stale version gets 409 VERSION_CONFLICT. */
 export const UpdateWorkOrderSchema = z.object({

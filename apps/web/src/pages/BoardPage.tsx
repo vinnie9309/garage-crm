@@ -83,7 +83,7 @@ export function BoardPage() {
           </Table.Tbody>
         </TableCard>
       </QueryState>
-      <NewWorkOrderModal opened={newOpen} onClose={newModal.close} />
+      <NewWorkOrderModal key={String(newOpen)} opened={newOpen} onClose={newModal.close} />
     </>
   );
 }

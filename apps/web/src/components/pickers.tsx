@@ -174,3 +174,41 @@ export function PartNameInput({ value, onChange, onPick, ...props }: Omit<Autoco
     />
   );
 }
+
+const customerKey = (c: Customer) => (c.phone ? `${c.name} · ${c.phone}` : c.name);
+
+/**
+ * A customer's name, suggesting saved customers as it is typed. Picking one hands
+ * it to `onPick`; a name typed without picking is a new customer.
+ */
+export function CustomerNameInput({ value, onChange, onPick, ...props }: Omit<AutocompleteProps, 'data' | 'value' | 'onChange'> & {
+  value: string;
+  onChange: (name: string) => void;
+  onPick: (customer: Customer) => void;
+}) {
+  const q = value.trim();
+  const found = useApiSearch<Customer>('/customers', q);
+  const byKey = new Map((q.length >= 2 ? found : []).map((c) => [customerKey(c), c]));
+  return (
+    <Autocomplete
+      data={[...byKey.keys()]}
+      filter={({ options }) => options} // the API already filtered
+      value={value}
+      onChange={(v) => {
+        const picked = byKey.get(v);
+        if (picked) onPick(picked);
+        onChange(picked ? picked.name : v);
+      }}
+      renderOption={({ option }) => {
+        const c = byKey.get(option.value);
+        return (
+          <div>
+            <Text size="sm">{c?.name ?? option.value}</Text>
+            {c?.phone && <Text size="xs" c="dimmed">{c.phone}</Text>}
+          </div>
+        );
+      }}
+      {...props}
+    />
+  );
+}

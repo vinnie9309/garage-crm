@@ -164,7 +164,10 @@ export const bg = {
     complaint: 'Оплакване на клиента',
     complaintPlaceholder: 'напр. Скърца отпред при спиране',
     open: 'Създай работна карта',
-    newVehicle: '+ Колата я няма в списъка',
+    findVehicle: 'Намери записан автомобил',
+    ownerPlaceholder: 'Търсете или ново име',
+    lastMileage: 'Последно: {{km}}',
+    repair: 'Ремонт',
   },
   workOrder: {
     title: 'Работна карта №{{number}}',

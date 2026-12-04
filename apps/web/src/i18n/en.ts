@@ -166,7 +166,10 @@ export const en: typeof bg = {
     complaint: "Customer's complaint",
     complaintPlaceholder: 'e.g. Squeaking from the front when braking',
     open: 'Open work order',
-    newVehicle: '+ Car not in the list',
+    findVehicle: 'Find a saved car',
+    ownerPlaceholder: 'Search or a new name',
+    lastMileage: 'Last: {{km}}',
+    repair: 'Repair',
   },
   workOrder: {
     title: 'Work order #{{number}}',
