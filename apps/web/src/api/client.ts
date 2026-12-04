@@ -76,9 +76,10 @@ export function refreshSession(): Promise<boolean> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken }),
     });
-    // A 5xx means the API is down, not that the session is over: keep the token
-    // for when it is back, rather than logging everyone out during an outage.
-    if (res.status >= 500) throw await toApiError(res);
+    // A 5xx means the API is down, and a 429 that too many requests came from this
+    // network: neither means the session is over. The token was not used, so keep
+    // it for the next try, rather than logging people out.
+    if (res.status >= 500 || res.status === 429) throw await toApiError(res);
     if (!res.ok) {
       clearTokens();
       return false;

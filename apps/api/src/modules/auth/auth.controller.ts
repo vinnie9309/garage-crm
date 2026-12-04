@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
-import { SkipThrottle, ThrottlerGuard } from '@nestjs/throttler';
+import { SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { z } from 'zod';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { UsersService } from '../users/users.service';
@@ -7,6 +7,13 @@ import { type AuthUser, CurrentUser, Public } from './auth-user';
 import { LoginSchema, RefreshTokenSchema, RegisterShopSchema } from './auth.schemas';
 import { AuthService } from './auth.service';
 import { DemoService } from './demo.service';
+
+/**
+ * Every page load refreshes the session, and a garage's staff usually share one
+ * IP, so refresh gets a far looser limit than password routes. Its tokens are 32
+ * random bytes, so there is nothing to guess.
+ */
+const REFRESH_LIMIT_PER_MINUTE = 120;
 
 /** Rate-limited per client IP (AUTH_RATE_LIMIT_PER_MINUTE per route) against password guessing. */
 @Controller('auth')
@@ -40,6 +47,7 @@ export class AuthController {
 
   @Public()
   @Post('refresh')
+  @Throttle({ default: { limit: REFRESH_LIMIT_PER_MINUTE, ttl: 60_000 } })
   @HttpCode(200)
   refresh(@Body(new ZodValidationPipe(RefreshTokenSchema)) body: z.output<typeof RefreshTokenSchema>) {
     return this.auth.refresh(body.refreshToken);
