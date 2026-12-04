@@ -1,4 +1,5 @@
 import {
+  Checkbox,
   type CSSVariablesResolver,
   createTheme,
   defaultVariantColorsResolver,
@@ -50,6 +51,7 @@ export const theme = createTheme({
     Table: Table.extend({ styles: { th: { whiteSpace: 'nowrap' }, td: { whiteSpace: 'nowrap' } } }),
     // A field's error sits in the gap under it, so showing one never moves the rest of the form.
     Input: Input.extend({ styles: { wrapper: { marginBottom: 0 } } }),
+    Checkbox: Checkbox.extend({ styles: { labelWrapper: { position: 'relative' } } }),
     InputWrapper: InputWrapper.extend({
       styles: {
         root: { position: 'relative' },

@@ -10,6 +10,7 @@ export interface RegisterShopInput {
   fullName: string;
   email: string;
   password: string;
+  acceptTerms: boolean;
 }
 
 interface AuthState {

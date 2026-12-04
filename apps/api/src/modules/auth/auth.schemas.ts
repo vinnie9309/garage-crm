@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** The version of the terms (/terms, /dpa) a new shop accepts; change it whenever they change. */
+export const TERMS_VERSION = '2026-12-04';
+
 export const email = z.string().trim().toLowerCase().pipe(z.email());
 /** Upper bound keeps argon2 from being fed megabyte-sized inputs. */
 export const newPassword = z.string().min(10, 'must be at least 10 characters').max(200);
@@ -11,6 +14,8 @@ export const RegisterShopSchema = z.object({
   fullName: z.string().trim().min(1).max(200),
   email,
   password: newPassword,
+  /** The owner ticked "I accept" for the terms and the data processing agreement. */
+  acceptTerms: z.literal(true, 'the terms must be accepted'),
 });
 export type RegisterShopInput = z.output<typeof RegisterShopSchema>;
 

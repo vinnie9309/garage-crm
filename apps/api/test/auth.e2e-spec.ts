@@ -1,7 +1,8 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SignJWT } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { api, bearer, createTestApp, PASSWORD, registerShop, uniqueEmail } from './helpers';
+import { TERMS_VERSION } from '../src/modules/auth/auth.schemas';
+import { api, bearer, createTestApp, ownerQuery, PASSWORD, registerShop, uniqueEmail } from './helpers';
 
 describe('auth', () => {
   let app: NestExpressApplication;
@@ -29,7 +30,7 @@ describe('auth', () => {
     const shop = await registerShop(app);
     await api(app)
       .post('/api/v1/auth/register-shop')
-      .send({ shopName: 'Copycat', fullName: 'X', email: shop.email.toUpperCase(), password: PASSWORD })
+      .send({ shopName: 'Copycat', fullName: 'X', email: shop.email.toUpperCase(), password: PASSWORD, acceptTerms: true })
       .expect(409);
   });
 
@@ -39,7 +40,17 @@ describe('auth', () => {
       .send({ shopName: 'Bad', fullName: 'X', email: 'not-an-email', password: 'short' })
       .expect(400);
     expect(res.body.code).toBe('VALIDATION_FAILED');
-    expect(res.body.details.map((d: { path: string }) => d.path).sort()).toEqual(['email', 'password']);
+    expect(res.body.details.map((d: { path: string }) => d.path).sort()).toEqual(['acceptTerms', 'email', 'password']);
+  });
+
+  it('records which terms the owner accepted, and when', async () => {
+    const shop = await registerShop(app, 'Terms Garage');
+    const [row] = await ownerQuery<{ terms_version: string; accepted_recently: boolean }>(
+      `SELECT s.terms_version, s.terms_accepted_at > now() - interval '1 minute' AS accepted_recently
+       FROM shops s JOIN users u ON u.shop_id = s.id WHERE u.id = $1`,
+      [shop.userId],
+    );
+    expect(row).toEqual({ terms_version: TERMS_VERSION, accepted_recently: true });
   });
 
   it('logs in, and answers a wrong password and an unknown email identically', async () => {

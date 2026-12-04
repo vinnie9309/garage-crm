@@ -14,6 +14,7 @@ describe('fieldProblem', () => {
   });
   it('asks to fill in a required field', () => {
     expect(fieldProblem(field({ valueMissing: true }))).toEqual({ key: 'form.required' });
+    expect(fieldProblem(field({ valueMissing: true }, { type: 'checkbox' }))).toEqual({ key: 'form.accept' });
   });
   it('asks for a valid email', () => {
     expect(fieldProblem(field({ typeMismatch: true }, { type: 'email' }))).toEqual({ key: 'form.email' });

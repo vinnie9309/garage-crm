@@ -31,6 +31,7 @@ import { CustomerPage } from './pages/CustomerPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { InvoicePage } from './pages/InvoicePage';
 import { InvoicesPage } from './pages/InvoicesPage';
+import { LegalPage } from './pages/LegalPage';
 import { LoginPage } from './pages/LoginPage';
 import { OfferPage } from './pages/OfferPage';
 import { PartOrdersPage } from './pages/PartOrdersPage';
@@ -70,6 +71,9 @@ function App() {
         <SentryRoutes key={i18n.language}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/terms" element={<LegalPage page="terms" />} />
+          <Route path="/privacy" element={<LegalPage page="privacy" />} />
+          <Route path="/dpa" element={<LegalPage page="dpa" />} />
           <Route element={<RequireAuth />}>
             <Route element={<Layout />}>
               <Route index element={<BoardPage />} />
