@@ -175,6 +175,7 @@ export interface ShopPartOrders {
 }
 
 export interface Shops {
+  approved_at: Generated<Timestamp | null>;
   created_at: Generated<Timestamp>;
   default_labor_rate_cents: number;
   default_vat_bp: Generated<number>;

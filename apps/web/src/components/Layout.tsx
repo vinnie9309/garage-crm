@@ -1,4 +1,4 @@
-import { AppShell, Burger, Button, Group, Modal, NavLink, Text } from '@mantine/core';
+import { AppShell, Badge, Burger, Button, Group, Modal, NavLink, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
   IconCalendar,
@@ -10,18 +10,20 @@ import {
   IconLogout,
   IconPackage,
   IconTruckDelivery,
+  IconUserCheck,
   IconUserCog,
   IconUsers,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { NavLink as RouterLink, Outlet, useLocation } from 'react-router';
 import type { Role } from '../api/types';
+import { usePendingSignups } from '../lib/useSignups';
 import { logout, useCan, useUser } from '../stores/auth';
 import { promptInstall, useInstallStore } from '../stores/install';
 import { ColorSchemeToggle, LanguageSwitch, Wordmark } from './common';
 import { CrashBoundary } from './CrashBoundary';
 
-const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'customers' | 'partOrders' | 'parts' | 'invoices' | 'reports' | 'staff'; icon: typeof IconCar; roles?: Role[] }[] = [
+const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'customers' | 'partOrders' | 'parts' | 'invoices' | 'reports' | 'staff' | 'signups'; icon: typeof IconCar; roles?: Role[]; adminOnly?: boolean }[] = [
   { to: '/', label: 'board', icon: IconLayoutKanban },
   { to: '/appointments', label: 'appointments', icon: IconCalendar },
   { to: '/vehicles', label: 'vehicles', icon: IconCar },
@@ -31,6 +33,7 @@ const NAV: { to: string; label: 'board' | 'appointments' | 'vehicles' | 'custome
   { to: '/invoices', label: 'invoices', icon: IconFileInvoice, roles: ['owner', 'advisor'] },
   { to: '/reports', label: 'reports', icon: IconChartBar, roles: ['owner', 'advisor'] },
   { to: '/staff', label: 'staff', icon: IconUserCog, roles: ['owner'] },
+  { to: '/signups', label: 'signups', icon: IconUserCheck, adminOnly: true },
 ];
 
 /** The frame around every logged-in page: header, side navigation, and the page itself. */
@@ -63,13 +66,14 @@ export function Layout() {
       </AppShell.Header>
 
       <AppShell.Navbar p="xs" className="no-print">
-        {NAV.filter((item) => !item.roles || can(...item.roles)).map((item) => (
+        {NAV.filter((item) => (!item.roles || can(...item.roles)) && (!item.adminOnly || user.isAdmin)).map((item) => (
           <NavLink
             key={item.to}
             component={RouterLink}
             to={item.to}
             label={t(`nav.${item.label}`)}
             leftSection={<item.icon size={18} />}
+            rightSection={item.adminOnly && <SignupCount />}
             active={item.to === '/' ? pathname === '/' || pathname.startsWith('/work-orders') : pathname.startsWith(item.to)}
             onClick={close}
           />
@@ -85,6 +89,13 @@ export function Layout() {
       </AppShell.Main>
     </AppShell>
   );
+}
+
+/** How many sign-ups wait for approval, beside the operator's menu item; nothing when none. */
+function SignupCount() {
+  const { data } = usePendingSignups();
+  if (!data?.length) return null;
+  return <Badge size="sm" circle>{data.length}</Badge>;
 }
 
 /** "Install the app" at the bottom of the menu, shown only where the browser can install it. */
