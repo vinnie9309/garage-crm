@@ -29,6 +29,12 @@ describe('refreshSession', () => {
     expect(storedRefreshToken()).toBeNull();
   });
 
+  it('keeps the token when the API is rate-limiting, so busy reloads log nobody out', async () => {
+    respondWith(429, { code: 'TOO_MANY_REQUESTS', message: 'Too many requests' });
+    await expect(refreshSession()).rejects.toBeInstanceOf(ApiError);
+    expect(storedRefreshToken()).toBe('r1');
+  });
+
   it('keeps the token when the API is down, so an outage logs nobody out', async () => {
     respondWith(502);
     await expect(refreshSession()).rejects.toBeInstanceOf(ApiError);

@@ -112,6 +112,17 @@ describe('auth', () => {
     }
   });
 
+  it('does not hold session refresh to the strict login limit', async () => {
+    const limited = await createTestApp({ AUTH_RATE_LIMIT_PER_MINUTE: 3 });
+    try {
+      for (let i = 0; i < 6; i++) {
+        await api(limited).post('/api/v1/auth/refresh').send({ refreshToken: 'x'.repeat(43) }).expect(401);
+      }
+    } finally {
+      await limited.close();
+    }
+  });
+
   it('sends security headers and does not advertise the framework', async () => {
     const res = await api(app).get('/api/v1/health').expect(200);
     expect(res.headers['x-powered-by']).toBeUndefined();
