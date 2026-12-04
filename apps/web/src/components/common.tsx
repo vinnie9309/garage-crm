@@ -21,7 +21,8 @@ import { ApiError } from '../api/client';
 import type { AppointmentStatus, InvoiceStatus, PartOrderStatus, WorkOrderStatus } from '../api/types';
 import { LANGUAGES } from '../i18n';
 import { fieldProblem } from '../lib/fieldErrors';
-import { STATUS_COLORS } from '../lib/format';
+import { carName, STATUS_COLORS } from '../lib/format';
+import { plateText } from '../lib/plate';
 import { hasFieldError, setFieldError } from '../stores/formErrors';
 import { TextInput } from './inputs';
 
@@ -32,6 +33,30 @@ export function Wordmark({ order }: { order: 2 | 4 }) {
     <Title order={order} ff="Unbounded, sans-serif" fw={600}>
       {t('app.name')}
     </Title>
+  );
+}
+
+/** A registration number drawn like a Bulgarian plate (see plate.css); "—" when the car has none. */
+export function Plate({ plate, size = 'sm' }: { plate: string | null; size?: 'sm' | 'lg' }) {
+  if (!plate) return <>—</>;
+  return (
+    <span className="carm-plate" data-size={size}>
+      <span className="carm-plate-country" aria-hidden>BG</span>
+      <span className="carm-plate-number">{plateText(plate)}</span>
+    </span>
+  );
+}
+
+/**
+ * The plate chip, then make and model. Laid out inline (not flex), so a link's
+ * underline skips the chip and the name wraps under it when space is short.
+ */
+export function CarLabel({ car, size }: { car: { plate: string | null; make: string; model: string | null }; size?: 'sm' | 'lg' }) {
+  return (
+    <span>
+      {car.plate && <Plate plate={car.plate} size={size} />}
+      <span style={{ marginLeft: car.plate ? '0.5em' : undefined, whiteSpace: 'nowrap' }}>{carName(car)}</span>
+    </span>
   );
 }
 

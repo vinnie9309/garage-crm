@@ -5,10 +5,10 @@ import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import type { VehicleDetail, VehicleHistoryItem } from '../api/types';
-import { AddButton, EditButton, Field, InfoField, PageHeader, QueryState, StatusBadge } from '../components/common';
+import { AddButton, CarLabel, EditButton, Field, InfoField, PageHeader, QueryState, StatusBadge } from '../components/common';
 import { NewWorkOrderModal, VehicleFormModal } from '../components/forms';
 import { LinkRow, ScrollTable, SortTh, TextCell } from '../components/tables';
-import { carLabel, formatDate, formatKm } from '../lib/format';
+import { formatDate, formatKm } from '../lib/format';
 import { type SortColumn, time, useSortedRows } from '../lib/sort';
 import { useCan } from '../stores/auth';
 
@@ -26,7 +26,7 @@ export function VehiclePage() {
     <QueryState isLoading={vehicle.isLoading} error={vehicle.error}>
       {v && (
         <>
-          <PageHeader title={carLabel(v)}>
+          <PageHeader title={<CarLabel car={v} size="lg" />}>
             {can('owner', 'advisor') && (
               <>
                 <EditButton onClick={editModal.open} />

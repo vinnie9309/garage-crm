@@ -6,7 +6,7 @@ import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import type { CustomerDetail } from '../api/types';
-import { EditButton, InfoField, PageHeader, QueryState } from '../components/common';
+import { EditButton, InfoField, PageHeader, Plate, QueryState } from '../components/common';
 import { CustomerFormModal, VehicleFormModal } from '../components/forms';
 import { LinkRow, ScrollTable } from '../components/tables';
 import { confirmDanger } from '../lib/confirm';
@@ -106,7 +106,7 @@ function OwnedVehicles({ vehicles, onAdd }: { vehicles: CustomerDetail['vehicles
         <Table.Tbody>
           {vehicles.map((v) => (
             <LinkRow key={v.id} to={`/vehicles/${v.id}`}>
-              <Table.Td fw={600}>{v.plate ?? '—'}</Table.Td>
+              <Table.Td><Plate plate={v.plate} /></Table.Td>
               <Table.Td>{carName(v)}</Table.Td>
               <Table.Td>{v.year ?? ''}</Table.Td>
             </LinkRow>

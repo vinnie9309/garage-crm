@@ -3,7 +3,7 @@ import { useDisclosure } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import type { Vehicle } from '../api/types';
-import { AddButton, LoadMore, PageHeader, QueryState, SearchInput } from '../components/common';
+import { AddButton, LoadMore, PageHeader, Plate, QueryState, SearchInput } from '../components/common';
 import { VehicleFormModal } from '../components/forms';
 import { LinkRow, TableCard } from '../components/tables';
 import { carName, formatKm } from '../lib/format';
@@ -40,7 +40,7 @@ export function VehiclesPage() {
           <Table.Tbody>
             {list.items.map((v) => (
               <LinkRow key={v.id} to={`/vehicles/${v.id}`}>
-                <Table.Td fw={600}>{v.plate ?? '—'}</Table.Td>
+                <Table.Td><Plate plate={v.plate} /></Table.Td>
                 <Table.Td>{carName(v)}</Table.Td>
                 <Table.Td>{v.year ?? '—'}</Table.Td>
                 <Table.Td ff="monospace" fz="xs">{v.vin ?? '—'}</Table.Td>

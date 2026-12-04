@@ -5,10 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { api } from '../../api/client';
 import type { WorkOrderDetail } from '../../api/types';
-import { Field, InfoField } from '../../components/common';
+import { CarLabel, Field, InfoField } from '../../components/common';
 import { NumberInput, Textarea } from '../../components/inputs';
 import { showSuccess } from '../../lib/errors';
-import { carLabel, formatDateTime, formatKm } from '../../lib/format';
+import { formatDateTime, formatKm } from '../../lib/format';
 import { useCan } from '../../stores/auth';
 
 /** The car, the dates, and what is wrong with it: editable until the work is done. */
@@ -19,7 +19,7 @@ export function Details({ wo, editable, onSaved, onError }: { wo: WorkOrderDetai
       <Stack gap="sm">
         <Field label={t('fields.vehicle')}>
           <Anchor component={Link} to={`/vehicles/${wo.vehicle.id}`} fw={600}>
-            {carLabel(wo.vehicle)}
+            <CarLabel car={wo.vehicle} />
           </Anchor>
         </Field>
         <Group grow>

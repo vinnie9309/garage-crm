@@ -167,6 +167,8 @@ export const en: typeof bg = {
     title: 'Current jobs',
     newWorkOrder: 'New work order',
     empty: 'No jobs',
+    checkInTitle: 'Check in a car',
+    checkInText: "Enter the plate and what's wrong – we'll remember the owner and the car.",
     all: 'All',
     search: 'Search by number, plate, vehicle or complaint',
     complaintCol: 'Complaint',

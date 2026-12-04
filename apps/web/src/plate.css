@@ -1,0 +1,46 @@
+/*
+ * A registration number drawn like a Bulgarian plate: white, with the blue EU
+ * strip. Every plate is at least as wide as the longest usual one
+ * ("СА 1234 ВХ"), so plates line up in a column; longer ones grow. Sizes are
+ * in em, so `data-size` only sets the font size. White in both colour schemes,
+ * like a real plate.
+ */
+.carm-plate {
+  display: inline-flex;
+  align-items: stretch;
+  min-width: 9.85em;
+  border: 1px solid #222;
+  border-radius: 3px;
+  background: #fff;
+  color: #111;
+  overflow: hidden;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.carm-plate[data-size='lg'] {
+  font-size: 20px;
+}
+
+.carm-plate-country {
+  display: flex;
+  align-items: flex-end;
+  padding: 0 0.3em 0.35em;
+  background: #1f4fa8;
+  color: #fff;
+  font-family: var(--mantine-font-family);
+  font-size: 0.7em;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.carm-plate-number {
+  flex: 1;
+  padding: 0.3em 0.55em;
+  text-align: center;
+}
