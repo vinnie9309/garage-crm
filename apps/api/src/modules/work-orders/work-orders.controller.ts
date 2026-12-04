@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { type AuthUser, CurrentUser, Roles } from '../auth/auth-user';
+import { WorkOrderIntakeService } from './work-order-intake.service';
 import { WorkOrderLinesService } from './work-order-lines.service';
 import {
   type CreateLaborLineInput,
@@ -9,6 +10,8 @@ import {
   CreatePartLineSchema,
   type CreateWorkOrderInput,
   CreateWorkOrderSchema,
+  type IntakeInput,
+  IntakeSchema,
   type ListWorkOrdersInput,
   ListWorkOrdersQuery,
   type ActionInput,
@@ -32,6 +35,7 @@ export class WorkOrdersController {
   constructor(
     private readonly workOrders: WorkOrdersService,
     private readonly lines: WorkOrderLinesService,
+    private readonly intake: WorkOrderIntakeService,
   ) {}
 
   @Get()
@@ -48,6 +52,13 @@ export class WorkOrdersController {
   @Roles('owner', 'advisor')
   create(@Body(new ZodValidationPipe(CreateWorkOrderSchema)) body: CreateWorkOrderInput, @CurrentUser() user: AuthUser) {
     return this.workOrders.create(body, user);
+  }
+
+  /** Opens an order from the one-step form: saves its owner and car on the way, all or nothing. */
+  @Post('intake')
+  @Roles('owner', 'advisor')
+  open(@Body(new ZodValidationPipe(IntakeSchema)) body: IntakeInput, @CurrentUser() user: AuthUser) {
+    return this.intake.open(body, user);
   }
 
   @Patch(':id')
